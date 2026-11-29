@@ -72,29 +72,14 @@ export function UploadScreen({
   fileInputRef,
   projectInputRef,
   uploadSummary,
-  onLoadWorkbook,
-  onLoadClassTeacherFiles,
+  onLoadFiles,
   onLoadProject,
 }) {
   const isClassTeacherMode = appMode === "klassenleraar";
   const modeRef = useRef(null);
 
-  function handleIncomingFiles(fileList) {
-    const files = Array.from(fileList || []);
-    if (!files.length) return;
-    if (files.length === 1 && /\.json$/i.test(files[0].name)) {
-      onLoadProject(files[0]);
-      return;
-    }
-    if (isClassTeacherMode) {
-      onLoadClassTeacherFiles(files);
-      return;
-    }
-    onLoadWorkbook(files[0], files[0].name);
-  }
-
   function handleFileSelection(event) {
-    handleIncomingFiles(event.target.files);
+    onLoadFiles(event.target.files);
     event.target.value = "";
   }
 
@@ -107,7 +92,7 @@ export function UploadScreen({
   function handleDrop(event) {
     event.preventDefault();
     setIsDragging(false);
-    handleIncomingFiles(event.dataTransfer.files);
+    onLoadFiles(event.dataTransfer.files);
   }
 
   return (

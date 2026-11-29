@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -83,6 +83,7 @@ export default function App() {
   const [preferences, setPreferences] = useState(initialPreferences);
   const [appMode, setAppModeState] = useState(APP_MODES.includes(initialPreferences.appMode) ? initialPreferences.appMode : "vakdocent");
   const [workflowStep, setWorkflowStep] = useState("upload");
+  const [launchVisible, setLaunchVisible] = useState(() => !document.hidden);
   const [model, setModel] = useState(null);
   const [config, setConfig] = useState(null);
   const [analysis, setAnalysis] = useState(null);
@@ -113,9 +114,21 @@ export default function App() {
   const [generationStep, setGenerationStep] = useState(0);
   const fileInputRef = useRef(null);
   const projectInputRef = useRef(null);
+  const mainRef = useRef(null);
+  const previousScreen = useRef({ launchVisible, workflowStep });
   const noteSaveTimersRef = useRef(new Map());
   const generationTimersRef = useRef([]);
   const splash = useImportSplash();
+  const dismissLaunch = useCallback(() => setLaunchVisible(false), []);
+
+  useLayoutEffect(() => {
+    const previous = previousScreen.current;
+    previousScreen.current = { launchVisible, workflowStep };
+    if (launchVisible || document.hidden) return;
+    if (previous.launchVisible || (previous.workflowStep !== workflowStep && document.activeElement === document.body)) {
+      mainRef.current?.focus({ preventScroll: true });
+    }
+  }, [launchVisible, workflowStep]);
 
   const c = (key, params = {}) => {
     const value = FALLBACK_COPY[language]?.[key] || FALLBACK_COPY.nl[key] || key;
@@ -210,19 +223,30 @@ export default function App() {
     }
   }
 
+  function loadIncomingFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    if (files.length === 1 && /\.json$/i.test(files[0].name)) {
+      loadProjectFile(files[0]);
+    } else if (appMode === "klassenleraar") {
+      loadClassTeacherReports(files);
+    } else {
+      loadWorkbook(files[0], files[0].name);
+    }
+  }
+
   async function loadWorkbook(source, fileName) {
     setIsBusy(true);
     setUploadSummary(null);
     setStatus({ kind: "busy", text: c("processing") });
-    splash.open();
+    const progress = splash.open();
     try {
-      splash.update({ stage: "reading", fileIndex: 0, fileCount: 1 });
       await nextFrame();
       const workbook = await readXlsxWorkbook(source, { fileName });
-      splash.update({ stage: "parsing" });
+      progress.update({ stage: "parsing" });
       await nextFrame();
       const parsedModel = parseSkoreWorkbook(workbook);
-      splash.update({ stage: "analysing" });
+      progress.update({ stage: "analysing" });
       await nextFrame();
       const nextConfig = createInitialConfig(parsedModel, preferences);
       const nextWorkspaceKey = `${parsedModel.fileName}::${nextConfig.subject || "subject"}`.toLowerCase();
@@ -244,11 +268,11 @@ export default function App() {
         assignments: parsedModel.assignments.length,
       });
       setStatus({ kind: "success", text: c("parsed") });
-      await splash.finish();
+      await progress.finish();
       setWorkflowStep("review");
     } catch (error) {
       console.error(error);
-      splash.close();
+      progress.close();
       setUploadSummary(null);
       setStatus({ kind: "error", text: `${t("status.parseError")} ${error?.message || ""}`.trim() });
     } finally {
@@ -272,16 +296,16 @@ export default function App() {
 
     setIsBusy(true);
     setStatus({ kind: "busy", text: c("classTeacherProcessing") });
-    splash.open();
+    const progress = splash.open({ stage: "reading", fileCount: files.length });
     try {
       const reports = [];
       for (const [index, file] of files.entries()) {
-        splash.update({ stage: "reading", fileIndex: index, fileCount: files.length });
+        progress.update({ stage: "reading", fileIndex: index, fileCount: files.length });
         await nextFrame();
         const workbook = await readXlsxWorkbook(file, { fileName: file.name });
         reports.push(parseClassTeacherReportWorkbook(workbook));
       }
-      splash.update({ stage: "analysing" });
+      progress.update({ stage: "analysing" });
       await nextFrame();
       // Files without pupil scores (e.g. "Overzicht gewichten", which is only a class list) are skipped.
       const skippedFiles = reports.filter((report) => !report.students?.length).map((report) => report.fileName);
@@ -306,14 +330,14 @@ export default function App() {
           skippedFiles.length ? c("classTeacherSkippedFiles", { files: skippedFiles.join(", ") }) : "",
         ].filter(Boolean).join(" "),
       });
-      await splash.finish();
+      await progress.finish();
       if (summary.classes === 1) {
         if (classTeacherNeedsReview(analyses)) setWorkflowStep("classTeacherReview");
         else confirmClassTeacherMapping(analyses);
       }
     } catch (error) {
       console.error(error);
-      splash.close();
+      progress.close();
       setUploadSummary(null);
       setClassTeacherReports([]);
       setClassTeacherAnalyses([]);
@@ -327,12 +351,11 @@ export default function App() {
     setIsBusy(true);
     setUploadSummary(null);
     setStatus({ kind: "busy", text: t("status.loadingProject", { fileName: file.name }) });
-    splash.open();
+    const progress = splash.open({ stage: "project" });
     try {
-      splash.update({ stage: "project" });
       await nextFrame();
       const payload = JSON.parse(await file.text());
-      splash.update({ stage: "analysing" });
+      progress.update({ stage: "analysing" });
       await nextFrame();
       if (payload?.mode === "klassenleraar") {
         setAppModeState("klassenleraar");
@@ -355,7 +378,7 @@ export default function App() {
         setSubjectFeedback(payload.subjectFeedback && typeof payload.subjectFeedback === "object" ? payload.subjectFeedback : {});
         setPriorYear(payload.priorYear && typeof payload.priorYear === "object" ? payload.priorYear : {});
         setProjectSaveState("saved");
-        await splash.finish();
+        await progress.finish();
         setWorkflowStep(analyses.length ? "classTeacherReview" : "upload");
         setStatus({ kind: "success", text: t("status.projectLoaded", { fileName: file.name }) });
         return;
@@ -381,11 +404,11 @@ export default function App() {
           students: restored.model.students.length,
         }),
       });
-      await splash.finish();
+      await progress.finish();
       setWorkflowStep("dashboard");
     } catch (error) {
       console.error(error);
-      splash.close();
+      progress.close();
       setProjectSaveState("error");
       setStatus({
         kind: "error",
@@ -675,18 +698,17 @@ export default function App() {
   /** Reads one pupil's Skore year report (PDF) from last school year and links it to the card. */
   async function loadPriorYear(student, file, displayName) {
     if (!student || !file) return;
-    splash.open();
+    const progress = splash.open({ stage: "pdf" });
     try {
-      splash.update({ stage: "pdf" });
       await nextFrame();
       const bytes = new Uint8Array(await file.arrayBuffer());
       const pages = await extractPdfTextRuns(bytes, { inflate: browserInflate });
-      splash.update({ stage: "pdfParse" });
+      progress.update({ stage: "pdfParse" });
       await nextFrame();
       const report = parsePriorYearReport(pages, { fileName: file.name });
-      splash.update({ stage: "pdfMatch" });
+      progress.update({ stage: "pdfMatch" });
       await nextFrame();
-      await splash.finish();
+      await progress.finish();
       const sameName = report.pupilName && normaliseName(report.pupilName) === normaliseName(student.name);
       if (sameName) {
         attachPriorYear(student.id, report);
@@ -697,7 +719,7 @@ export default function App() {
       }
     } catch (error) {
       console.error(error);
-      splash.close();
+      progress.close();
       const message = error?.message === "NOT_SKORE_REPORT" || error?.message === "NOT_A_PDF" ? t("prior.notReport") : `${t("prior.readError")} ${error?.message || ""}`.trim();
       setPendingPrior({ error: message, fileName: file.name });
     }
@@ -813,7 +835,7 @@ export default function App() {
 
   return (
     <TooltipProvider delayDuration={180}>
-      <div className={shellClass}>
+      <div className={shellClass} inert={launchVisible}>
         {workflowStep !== "upload" ? (
           <AppHeader
             preferences={preferences}
@@ -824,7 +846,7 @@ export default function App() {
           />
         ) : null}
 
-        <main className="app-main">
+        <main ref={mainRef} className="app-main" tabIndex={-1} aria-busy={splash.state && !splash.state.done ? true : undefined}>
           {workflowStep === "upload" ? (
             <UploadScreen
               c={c}
@@ -837,8 +859,7 @@ export default function App() {
               fileInputRef={fileInputRef}
               projectInputRef={projectInputRef}
               uploadSummary={uploadSummary}
-              onLoadWorkbook={loadWorkbook}
-              onLoadClassTeacherFiles={loadClassTeacherReports}
+              onLoadFiles={loadIncomingFiles}
               onLoadProject={loadProjectFile}
             />
           ) : null}
@@ -957,7 +978,6 @@ export default function App() {
           onCancel={() => setPendingPrior(null)}
         />
 
-        <LaunchIntro />
         <ImportSplash state={splash.state} />
 
         <StudentTourOverlay
@@ -993,6 +1013,7 @@ export default function App() {
           }}
         />
       </div>
+      {launchVisible && <LaunchIntro onDismiss={dismissLaunch} onFiles={loadIncomingFiles} />}
     </TooltipProvider>
   );
 }

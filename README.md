@@ -47,7 +47,7 @@ The UI shares its design system with Planner-analyse: Sint-Lievenscollege colour
 
 - `src/lib/motion.js`: entrance, count-up, line draw, bar grow, dot pop. Everything is a no-op under `prefers-reduced-motion` and in hidden tabs.
 - `src/lib/use-motion.jsx`: React bindings (`CountUp`, `SlideIndicator`, `useChartReveal`, `useStagger`, `useEnter`). Charts animate only when they scroll into view.
-- `src/components/brand.jsx`: launch intro (once per page load, any key/click/drag closes it) and the import overlay with real progress.
+- `src/components/brand.jsx`: Workbook to pupil card launch (once per visible page load, dismissible by key, pointer press or drop) and the animated import progress overlay with a completion hold.
 
 ## Local Development
 

@@ -460,33 +460,124 @@ h1, h2, h3, h4 {
 
 /* ---- Launch intro ---- */
 .intro {
+  --intro-shape-duration: 400ms;
   position: fixed;
   inset: 0;
   z-index: 110;
   display: grid;
   place-items: center;
-  background: var(--brand-primary);
+  background: radial-gradient(ellipse at 50% 41%, rgb(164 198 215 / 15%), transparent 57%), var(--brand-primary);
   color: #ffffff;
+  animation: intro-exit var(--intro-fade) var(--ease-standard) var(--intro-hold) forwards;
 }
 
 .intro__content {
   display: grid;
   justify-items: center;
-  gap: 0.75rem;
+  gap: 0.55rem;
   padding: 1.5rem;
   text-align: center;
 }
 
 .intro__mark {
-  display: block;
-  width: 8rem;
-  height: 8rem;
+  position: relative;
+  width: clamp(8.5rem, 28vw, 10.5rem);
+  aspect-ratio: 1;
+  margin-bottom: 0.7rem;
+}
+
+.intro__shape {
+  position: absolute;
+  animation: var(--intro-shape-enter, intro-slide) var(--intro-shape-duration) var(--ease-out) var(--intro-shape-delay, 0ms) backwards;
+}
+
+.intro__sheet {
+  --intro-slide-x: -20px;
+  --intro-slide-y: 8px;
+  inset: 8% 32% 14% 10%;
+  border-radius: 12px;
+  background: var(--brand-tint);
+  box-shadow: 0 9px 20px rgb(0 15 23 / 32%);
+}
+
+.intro__sheet::before {
+  content: "";
+  position: absolute;
+  inset: 13% 38% auto 13%;
+  height: 6%;
+  border-radius: 99px;
+  background: var(--brand-primary-hover);
+}
+
+.intro__grid {
+  --intro-shape-enter: intro-grow;
+  --intro-shape-delay: 130ms;
+  inset: 28% 40% 28% 18%;
+  border-radius: 4px;
+  border: 1px solid var(--brand-primary-hover);
+  background:
+    linear-gradient(90deg, transparent 49%, var(--brand-primary-hover) 49% 51%, transparent 51%),
+    linear-gradient(180deg, transparent 32%, var(--brand-primary-hover) 32% 34%, transparent 34% 66%, var(--brand-primary-hover) 66% 68%, transparent 68%),
+    var(--brand-accent-soft);
+  transform-origin: left top;
+}
+
+.intro__pupil-card {
+  --intro-shape-delay: 260ms;
+  --intro-slide-x: 22px;
+  --intro-slide-y: 10px;
+  inset: 39% 6% 12% 46%;
+  border-radius: 11px;
+  background: var(--card);
+  box-shadow: 0 7px 17px rgb(0 30 45 / 26%), 0 0 0 1px rgb(0 30 45 / 12%);
+}
+
+.intro__pupil-card::before {
+  content: "";
+  position: absolute;
+  inset: 17% auto auto 15%;
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 36%, var(--brand-primary-hover) 0 15%, transparent 17%),
+    radial-gradient(ellipse at 50% 81%, var(--brand-primary-hover) 0 28%, transparent 30%) no-repeat,
+    var(--brand-tint);
+}
+
+.intro__pupil-card::after {
+  content: "";
+  position: absolute;
+  inset: 58% 16% 16% 15%;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--brand-primary-hover), var(--brand-primary-hover)) 0 0 / 100% 18% no-repeat,
+    linear-gradient(var(--brand-accent-soft), var(--brand-accent-soft)) 0 50% / 83% 18% no-repeat,
+    linear-gradient(var(--brand-accent-soft), var(--brand-accent-soft)) 0 100% / 57% 18% no-repeat;
+}
+
+.intro__tab {
+  --intro-shape-enter: intro-grow;
+  --intro-shape-delay: 390ms;
+  inset: 37% 15% 48% 76%;
+  border-radius: 3px 3px 2px 2px;
+  background: var(--brand-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 77%, 0 100%);
+  transform-origin: top center;
+}
+
+.intro__title,
+.intro__tagline {
+  margin: 0;
+  animation: school-enter var(--motion-medium) var(--ease-out) backwards;
 }
 
 .intro__title {
-  margin: 0;
-  font-size: 2rem;
-  color: #ffffff;
+  font-size: clamp(1.9rem, 7vw, 2.65rem);
+  font-weight: 750;
+  color: inherit;
+  animation-delay: 340ms;
+  transition-property: none;
 }
 
 .intro__title:focus {
@@ -494,9 +585,29 @@ h1, h2, h3, h4 {
 }
 
 .intro__tagline {
-  margin: 0;
   color: var(--brand-accent-soft);
   font-size: 1.125rem;
+  animation-delay: 460ms;
+}
+
+@keyframes intro-slide {
+  from { opacity: 0; transform: translate(var(--intro-slide-x), var(--intro-slide-y)); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes intro-grow {
+  from { opacity: 0; transform: scale(0.55); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes intro-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes school-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* ---- Import overlay ---- */
@@ -616,7 +727,6 @@ h1, h2, h3, h4 {
   50% { transform: scale(1); opacity: 1; }
 }
 
-/* ---- Reduced motion: final states at once ---- */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -624,6 +734,27 @@ h1, h2, h3, h4 {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .intro {
+    animation-duration: var(--intro-fade) !important;
+  }
+
+  .intro__shape {
+    animation-name: school-fade-in;
+    animation-duration: var(--intro-shape-duration) !important;
+  }
+
+  .intro__title,
+  .intro__tagline,
+  .upload-copy,
+  .upload-card,
+  .workflow-screen,
+  .review-screen,
+  .map-screen,
+  .dashboard-screen {
+    animation-name: school-fade-in;
+    animation-duration: var(--motion-medium) !important;
   }
 
   .ui-button:hover:not(:disabled),
