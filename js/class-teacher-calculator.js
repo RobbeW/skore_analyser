@@ -69,7 +69,8 @@ function calculateClassTeacherStudent(student, aggregation, threshold, classDelt
   const keySubjectAverage = round(mean(keySubjectScores.map((entry) => entry.score)));
   const subjectStddev = round(stddev(allSubjectLatestScores));
   const overallTrend = calculateOverallTrend(student.overallScores || []);
-  const strongestSubjectDrop = strongestDrop(keySubjectLines.length ? keySubjectLines : (student.subjectLines || []), classDeltas);
+  const sharpSubjectDrops = sharpDrops(keySubjectLines.length ? keySubjectLines : (student.subjectLines || []), classDeltas);
+  const strongestSubjectDrop = sharpSubjectDrops[0] || null;
   const provisionalDifference = provisionalDifferenceSignal(student, aggregation);
   const finalWeighted = numberOrNull(student.yearScore) ?? numberOrNull(student.latestOverallScore);
 
@@ -86,6 +87,7 @@ function calculateClassTeacherStudent(student, aggregation, threshold, classDelt
     subjectStddev,
     overallTrend,
     strongestSubjectDrop,
+    sharpSubjectDrops,
     provisionalDifference,
   };
 
@@ -153,14 +155,15 @@ function calculateClassTeacherFlags(input) {
     }), "critical"));
   }
 
-  if (input.strongestSubjectDrop) {
-    flags.push(flag("sharp_subject_drop", t("classTeacher.flagDetail.sharp_subject_drop", {
-      subject: input.strongestSubjectDrop.subject,
-      points: formatScore(Math.abs(input.strongestSubjectDrop.rawDrop ?? input.strongestSubjectDrop.drop)),
-      relative: formatScore(Math.abs(input.strongestSubjectDrop.drop)),
-      from: input.strongestSubjectDrop.fromLabel,
-      to: input.strongestSubjectDrop.toLabel,
-    }), "caution"));
+  if (input.sharpSubjectDrops?.length) {
+    // One sentence per subject, strongest drop first.
+    flags.push(flag("sharp_subject_drop", input.sharpSubjectDrops.map((item) => t("classTeacher.flagDetail.sharp_subject_drop", {
+      subject: item.subject,
+      points: formatScore(Math.abs(item.rawDrop ?? item.drop)),
+      relative: formatScore(Math.abs(item.drop)),
+      from: item.fromLabel,
+      to: item.toLabel,
+    })).join(" "), "caution"));
   }
 
   if (input.provisionalDifference && input.provisionalDifference.difference >= CLASS_TEACHER_RULES.provisionalDifference) {
@@ -233,6 +236,14 @@ function classMedianSubjectDeltas(students = []) {
  * Strongest decline in one subject line, relative to the class: when the whole class drops
  * after a hard test, that is not a signal about this pupil.
  */
+/** Every subject with a sharp drop (its largest one), strongest first. */
+function sharpDrops(subjectLines = [], classDeltas = new Map()) {
+  return subjectLines
+    .map((line) => strongestDrop([line], classDeltas))
+    .filter(Boolean)
+    .sort((a, b) => a.drop - b.drop || a.subject.localeCompare(b.subject, undefined, { numeric: true }));
+}
+
 function strongestDrop(subjectLines = [], classDeltas = new Map()) {
   let strongest = null;
   for (const line of subjectLines) {

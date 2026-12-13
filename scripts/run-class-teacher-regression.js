@@ -112,6 +112,7 @@ function main() {
   assertSyntheticClassTeacherRegression();
   assertSubjectAliases();
   assertSubjectComponentOrder();
+  assertSharpDropsListed();
   assertNoteGuidance();
   assertMidYearClassCouncil();
   assertInterimReports();
@@ -625,6 +626,55 @@ function assertSubjectFeedbackHandover() {
   }
   assert(rejected, "Vakfeedback: onbekend bestand wordt geweigerd");
   logPass("Vakfeedback: export, import en naamkoppeling.");
+}
+
+function assertSharpDropsListed() {
+  const periods = [
+    { id: "dw_1", label: "Dagelijks werk 1" },
+    { id: "dw_2", label: "Dagelijks werk 2" },
+    { id: "semester_1", label: "Semester 1" },
+  ];
+  const line = (subject, values, isKeySubject = true) => ({
+    subject,
+    isKeySubject,
+    points: values.map((value, index) => ({ periodId: periods[index].id, periodLabel: periods[index].label, value })),
+    latestScore: values[values.length - 1],
+    yearScore: null,
+  });
+  const student = (name, lines) => ({
+    id: name,
+    name,
+    subjectLines: lines,
+    overallScores: periods.map((period) => ({ periodId: period.id, periodLabel: period.label, value: 65 })),
+    latestOverallScore: 65,
+    yearScore: null,
+    periods: [],
+    missingPeriodIds: [],
+  });
+  const steady = (name) => student(name, ["Wiskunde", "Frans", "Biologie"].map((subject) => line(subject, [70, 70, 70])).concat(line("Engels", [70, 70, 70], false)));
+  const target = student("Doel", [
+    line("Frans", [70, 71, 55]),
+    line("Wiskunde", [70, 72, 50]),
+    line("Biologie", [70, 70, 69]),
+    line("Engels", [70, 72, 40], false),
+  ]);
+  const analysis = calculateClassTeacherAnalysis({
+    classCode: "3NW3",
+    year: 3,
+    periodSchemaId: "year_3_4",
+    periods,
+    track: { id: "NW", label: "Natuurwetenschappen", keySubjects: ["Wiskunde", "Frans", "Biologie"] },
+    subjects: [],
+    students: [target, steady("A"), steady("B"), steady("C")],
+    totals: {},
+    warnings: [],
+  });
+  const flag = analysis.students.find((item) => item.name === "Doel").flags.find((item) => item.type === "sharp_subject_drop");
+  assert(flag, "Daling: signaal ontbreekt");
+  assertEqual(flag.label, "Opvallende daling in volgende vakken:", "Daling: label");
+  assert(flag.detail.startsWith("Wiskunde daalt 22 punten") && flag.detail.includes("Frans daalt 16 punten"), `Daling: alle hoofdvakken, sterkste eerst (${flag.detail})`);
+  assert(!/Biologie|Engels/.test(flag.detail), "Daling: kleine daling of ander vak hoort er niet bij");
+  logPass("Daling: alle hoofdvakken met een opvallende daling, sterkste eerst.");
 }
 
 function assertSubjectComponentOrder() {
