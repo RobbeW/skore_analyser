@@ -316,6 +316,8 @@ function buildSubjectLines(student, subjectMap, periods) {
         sourceMetric: score?.sourceMetric || "",
         // Exam result of this semester/trimester (EX1, EX2, ...), shown as its own column and dot.
         examValue: period.examMetric ? numberOrNull(score?.metrics?.[period.examMetric]) : null,
+        // Daily-work part of the same report (DW1 next to EX1), for exam vs daily-work comparisons.
+        dailyWorkValue: period.examMetric ? numberOrNull(score?.metrics?.[period.examMetric.replace(/^EX/, "DW")]) : null,
         sourceFile: score?.sourceFile || "",
         isMissing: !Number.isFinite(score?.score),
       };

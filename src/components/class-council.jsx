@@ -5,7 +5,6 @@ import { flushSync } from "react-dom";
 import { ChevronLeft, ChevronRight, MessageSquareText, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { t } from "../../js/i18n.js";
@@ -19,6 +18,8 @@ import { classTeacherCardColumns, classTeacherColumnValue,
 } from "../lib/class-teacher-helpers.jsx";
 import { useEnter, useStagger } from "../lib/use-motion.jsx";
 import { canDissolve, smartDissolve } from "../lib/motion.js";
+import { buildClassTeacherDraftNote } from "../../js/note-guidance.js";
+import { DraftNoteField } from "./draft-note.jsx";
 import { FEATURES } from "../lib/app-constants.jsx";
 import { DECISION_STATUSES, normaliseName } from "../lib/teacher-decisions.js";
 import { PriorCell, PriorSignalList, PriorYearButton, PriorYearDecision, priorAdviceSignals, priorYearSignals } from "./prior-year.jsx";
@@ -412,7 +413,12 @@ export function MeetingMode({
                   <Sparkles size={14} aria-hidden="true" /> {t("noteSuggestion.button")}
                 </Button>
               </span>
-              <Textarea value={notes[student.id] || ""} onChange={(event) => onNoteChange(student.id, event.target.value)} placeholder={t("student.teacherPlaceholder")} />
+              <DraftNoteField
+                value={notes[student.id] || ""}
+                draft={buildClassTeacherDraftNote(student, analysis, { prior, feedbackEntries }).text}
+                onChange={(text) => onNoteChange(student.id, text)}
+                placeholder={t("student.teacherPlaceholder")}
+              />
             </label>
           </section>
           <p className="meeting__keys">{t("meeting.keys")}</p>

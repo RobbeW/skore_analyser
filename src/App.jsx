@@ -40,6 +40,7 @@ import { THRESHOLD_BANDS, thresholdBand } from "../js/config.js";
 import { getLanguage, setLanguage, t, translateTrend } from "../js/i18n.js";
 import { buildProjectPayload, exportJsonPayload, exportProjectJson } from "../js/exporter.js";
 import { hydrateProjectPayload } from "../js/project-importer.js";
+import { feedbackForStudent } from "./components/class-council.jsx";
 import {
   appendSuggestionToNote,
   generateClassTeacherNoteSuggestion,
@@ -634,7 +635,10 @@ export default function App() {
       mode: "klassenleraar",
       studentId: student.id,
       studentName: displayName || student.name,
-      suggestion: generateClassTeacherNoteSuggestion(student, currentAnalysis),
+      suggestion: generateClassTeacherNoteSuggestion(student, currentAnalysis, {
+        prior: priorYear[student.id] || null,
+        feedbackEntries: feedbackForStudent(subjectFeedback, student),
+      }),
     });
   }
 

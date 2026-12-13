@@ -8,6 +8,7 @@ import { canonicalSubject, groupSubjectComponents, inferPeriodFromText, inferTra
 import { parseClassTeacherReportWorkbook } from "../js/class-teacher-parser.js";
 import {
   appendSuggestionToNote,
+  buildClassTeacherDraftNote,
   generateClassTeacherNoteSuggestion,
   generateSubjectTeacherNoteSuggestion,
 } from "../js/note-guidance.js";
@@ -808,11 +809,86 @@ function assertNoteGuidance() {
     flags: [],
   }, { periods: [{}, {}, {}], students: [] });
   assertEqual(classTeacherSuggestion.primaryPattern, "main_subject_below_threshold", "Klassenleraar notitievoorstel: hoofdvak");
-  assert(classTeacherSuggestion.text.includes("hoofdvakken"), "Klassenleraar notitievoorstel benoemt hoofdvakken niet");
+  assert(/hoofdvakken/i.test(classTeacherSuggestion.text), "Klassenleraar notitievoorstel benoemt hoofdvakken niet");
 
   const appended = appendSuggestionToNote("Bestaande notitie.", "Nieuw voorstel.");
   assertEqual(appended, "Bestaande notitie.\n\nNieuw voorstel.", "Notitievoorstel wordt niet correct toegevoegd");
   logPass("Notitievoorstel: beslisboom, hoofdvakregel en invoegen.");
+  assertClassTeacherDraftNote();
+}
+
+function assertClassTeacherDraftNote() {
+  const line = (subject, isKeySubject, values, exam = null) => ({
+    subject,
+    isKeySubject,
+    yearScore: null,
+    latestScore: values[values.length - 1],
+    points: values.map((value, index) => ({
+      periodId: ["dw_1", "dw_2", "semester_1"][index],
+      value,
+      ...(index === values.length - 1 && exam ? { examValue: exam.ex, dailyWorkValue: exam.dw } : {}),
+    })),
+  });
+  const student = {
+    id: "draft",
+    name: "Leerling Concept",
+    finalWeighted: 58,
+    subjectLines: [
+      line("Wiskunde", true, [62, 55, 44], { dw: 60, ex: 35 }),
+      line("Aardrijkskunde", true, [52, 50, 50]),
+      line("Frans", true, [57, 56, 55]),
+      line("Frans kennis", false, [50, 49, 48]),
+      line("Frans vaardigheden", false, [65, 64, 63]),
+      line("Nederlands", false, [80, 82, 81]),
+    ],
+    overallTrend: { points: [{ value: 60 }, { value: 58 }] },
+    flags: [],
+  };
+  const analysis = {
+    periods: [
+      { id: "dw_1", label: "Dagelijks werk 1" },
+      { id: "dw_2", label: "Dagelijks werk 2" },
+      { id: "semester_1", label: "Semester 1", examMetric: "EX1" },
+    ],
+    track: { id: "nw", label: "Natuurwetenschappen" },
+    schoolWeights: { trackCode: "g2_j1_NW", period: "Semester 1", subjects: [
+      { subject: "Wiskunde", share: 0.2 },
+      { subject: "Aardrijkskunde", share: 0.03 },
+      { subject: "Frans", share: 0.15 },
+    ] },
+    students: [],
+  };
+  const prior = {
+    schoolYear: "2025-2026",
+    classCode: "2NW1",
+    overall: { tot: 70 },
+    subjects: [{ subject: "Wiskunde", tot: 66 }],
+    decision: { beslissing: "A-attest", advies: "De klassenraad adviseert de studierichting Economische wetenschappen." },
+  };
+  const feedbackEntries = [{ subject: "Wiskunde", teacher: "T", item: { note: "Toetsen zijn onvolledig ingediend.", signals: [] } }];
+  const draft = buildClassTeacherDraftNote(student, analysis, { prior, feedbackEntries });
+  const byId = Object.fromEntries(draft.lines.map((item) => [item.id, item.text]));
+
+  assert(byId.picture?.includes("Totaal 58% (Semester 1)"), `Concept: totaal en periode ontbreken (${byId.picture})`);
+  assert(byId.picture.indexOf("Wiskunde") < byId.picture.indexOf("Aardrijkskunde"), "Concept: zwaarder wegend hoofdvak moet eerst");
+  assert(byId.picture.includes("weegt 20%"), "Concept: schoolgewicht ontbreekt");
+  assert(byId.picture.includes("Frans 55% (weegt 15%; kennis 48%)"), `Concept: Frans kennis niet onder Frans gevouwen (${byId.picture})`);
+  assert(!/Frans kennis/.test(byId.picture), "Concept: Frans kennis staat dubbel");
+  assertEqual(byId.strengths, "Nederlands 81%.", "Concept: sterke punten apart");
+  assert(byId.course?.includes("Wiskunde (DW 60%, EX1 35%)"), `Concept: examen vs dagelijks werk ontbreekt (${byId.course})`);
+  assert(byId.course.includes("Wiskunde 62% → 44%"), "Concept: daling sinds eerste rapport ontbreekt");
+  assert(byId.prior?.includes("Wiskunde 66% → nu 44%"), `Concept: vergelijking met vorig jaar ontbreekt (${byId.prior})`);
+  assert(byId.prior.includes('advies: "De klassenraad adviseert de studierichting Economische wetenschappen"'), "Concept: afwijkend advies vorig jaar ontbreekt");
+  assert(byId.feedback?.includes("Wiskunde: \"Toetsen zijn onvolledig ingediend.\""), "Concept: vakfeedback ontbreekt");
+  assert(byId.next?.includes("vakleraren van Wiskunde en Frans"), `Concept: vervolgstap ontbreekt (${byId.next})`);
+  assert(byId.next.includes("examenaanpak voor Wiskunde"), "Concept: examenaanpak ontbreekt");
+  assert(byId.next.includes("Nog geen vakfeedback voor Frans"), "Concept: ontbrekende vakfeedback niet zichtbaar");
+  assert(byId.next.includes("advies van vorig jaar"), "Concept: studiekeuze vs advies ontbreekt");
+  assert(!/\b(lui|slim|dom|ongemotiveerd|omdat|doordat)\b/i.test(draft.text), "Concept: persoonsgerichte of oorzakelijke taal");
+
+  const empty = buildClassTeacherDraftNote({ subjectLines: [] }, {});
+  assert(empty.text.startsWith("Voorstel: Vul eerst ontbrekende resultaten aan"), "Concept zonder gegevens vraagt eerst resultaten");
+  logPass("Conceptnotitie klassenleraar: gewichten, hoofdvakken, verloop, vorig jaar, vakfeedback en vervolgstap.");
 }
 
 function assertNoBlockingReportWarnings(report) {

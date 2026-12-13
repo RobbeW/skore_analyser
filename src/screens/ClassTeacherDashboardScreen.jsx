@@ -23,7 +23,6 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -44,6 +43,7 @@ import { buildProjectPayload, exportJsonPayload, exportProjectJson } from "../..
 import { hydrateProjectPayload } from "../../js/project-importer.js";
 import {
   appendSuggestionToNote,
+  buildClassTeacherDraftNote,
   generateClassTeacherNoteSuggestion,
   generateSubjectTeacherNoteSuggestion,
 } from "../../js/note-guidance.js";
@@ -68,6 +68,7 @@ import { anonymousName, clamp, classTeacherAxisTicks, classTeacherChartDomain, f
 import { loadedPeriods, periodShortLabel, classTeacherCardColumns, classTeacherColumnValue, classTeacherScoreTone, classTeacherDefaultSubjects, classTeacherDetailFlags, classTeacherFlagVariant, classTeacherHasMainSubjectDanger, classTeacherMainSubjectDangerLabel, classTeacherPolishNotices, classTeacherStudentSummary, filterClassTeacherStudents, normaliseSelectedClassTeacherSubjects, sortClassTeacherStudents } from "../lib/class-teacher-helpers.jsx";
 import { SlideIndicator, useChartReveal } from "../lib/use-motion.jsx";
 import { ClassTeacherNoticeList } from "./ClassTeacherReviewScreen.jsx";
+import { DraftNoteField } from "../components/draft-note.jsx";
 import { PriorCell, PriorSignalList, PriorYearButton, priorYearSignals } from "../components/prior-year.jsx";
 import { priorValueFor } from "../../js/prior-year-report.js";
 import { AlarmSummary, ClassCouncilPrint, ClassHeatmap, FlagRow, MeetingMode, SubjectFeedbackList, feedbackForStudent, discussionContext, isDiscussionStudent } from "../components/class-council.jsx";
@@ -415,6 +416,10 @@ export function ClassTeacherStudentCard({
   const summary = classTeacherStudentSummary(student, c);
   const detailFlags = classTeacherDetailFlags(student);
   const columns = useMemo(() => classTeacherCardColumns(analysis), [analysis]);
+  const draftNote = useMemo(
+    () => buildClassTeacherDraftNote(student, analysis, { prior, feedbackEntries }).text,
+    [student, analysis, prior, feedbackEntries],
+  );
 
   function toggleSubject(subject) {
     setSelectedSubjects((current) => {
@@ -539,9 +544,10 @@ export function ClassTeacherStudentCard({
               ) : null}
             </div>
           </div>
-          <Textarea
+          <DraftNoteField
             value={note}
-            onChange={(event) => onNoteChange(student.id, event.target.value)}
+            draft={draftNote}
+            onChange={(text) => onNoteChange(student.id, text)}
             placeholder={t("student.teacherPlaceholder")}
           />
         </section>

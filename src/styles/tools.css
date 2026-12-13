@@ -905,3 +905,41 @@
 .meeting__head .prior-year-control {
   align-self: center;
 }
+
+/* Draft note (src/components/draft-note.jsx): an unsaved, evidence-based concept. */
+.draft-note {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.draft-note__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.draft-note__hint {
+  flex: 1 1 16rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+/* Grow with the text where supported (the rows attribute is the fallback). */
+.draft-note .ui-textarea {
+  field-sizing: content;
+  min-height: 6rem;
+  max-height: 24rem;
+}
+
+.draft-note.is-draft .ui-textarea {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--muted) 55%, var(--card));
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+
+.draft-note.is-draft .ui-textarea:focus-visible {
+  color: var(--foreground);
+}
