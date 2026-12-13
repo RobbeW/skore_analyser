@@ -2,7 +2,7 @@
 // printable bespreeklijst, and the subject-teacher handover (vakfeedback) display.
 import React, { useEffect, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
-import { ChevronLeft, ChevronRight, MessageSquareText, Sparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageSquareText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -270,7 +270,6 @@ export function MeetingMode({
   onClose,
   onNoteChange,
   onDecisionChange,
-  onOpenNoteSuggestion,
   onUploadPriorYear,
   onRemovePriorYear,
 }) {
@@ -409,9 +408,6 @@ export function MeetingMode({
             <label className="meeting__field">
               <span className="meeting__field-head">
                 {t("student.teacherJudgement")}
-                <Button variant="ghost" size="sm" type="button" onClick={() => onOpenNoteSuggestion?.(student, analysis, name)}>
-                  <Sparkles size={14} aria-hidden="true" /> {t("noteSuggestion.button")}
-                </Button>
               </span>
               <DraftNoteField
                 value={notes[student.id] || ""}

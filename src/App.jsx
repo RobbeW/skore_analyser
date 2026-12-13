@@ -40,10 +40,8 @@ import { THRESHOLD_BANDS, thresholdBand } from "../js/config.js";
 import { getLanguage, setLanguage, t, translateTrend } from "../js/i18n.js";
 import { buildProjectPayload, exportJsonPayload, exportProjectJson } from "../js/exporter.js";
 import { hydrateProjectPayload } from "../js/project-importer.js";
-import { feedbackForStudent } from "./components/class-council.jsx";
 import {
   appendSuggestionToNote,
-  generateClassTeacherNoteSuggestion,
   generateSubjectTeacherNoteSuggestion,
 } from "../js/note-guidance.js";
 import {
@@ -630,18 +628,6 @@ export default function App() {
     });
   }
 
-  function openClassTeacherNoteSuggestion(student, currentAnalysis, displayName) {
-    setNoteSuggestionDialog({
-      mode: "klassenleraar",
-      studentId: student.id,
-      studentName: displayName || student.name,
-      suggestion: generateClassTeacherNoteSuggestion(student, currentAnalysis, {
-        prior: priorYear[student.id] || null,
-        feedbackEntries: feedbackForStudent(subjectFeedback, student),
-      }),
-    });
-  }
-
   function insertNoteSuggestion(text) {
     if (!noteSuggestionDialog) return;
     const nextNote = appendSuggestionToNote(notes[noteSuggestionDialog.studentId] || "", text);
@@ -951,7 +937,6 @@ export default function App() {
               notes={notes}
               noteSaveStatus={noteSaveStatus}
               onNoteChange={updateNote}
-              onOpenNoteSuggestion={openClassTeacherNoteSuggestion}
               decisions={decisions}
               onDecisionChange={updateDecision}
               subjectFeedback={subjectFeedback}

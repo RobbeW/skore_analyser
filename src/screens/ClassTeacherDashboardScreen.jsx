@@ -11,7 +11,6 @@ import {
   RotateCcw,
   Save,
   ShieldCheck,
-  Sparkles,
   UploadCloud,
   ArrowRight,
   MessageSquareText,
@@ -81,7 +80,6 @@ export function ClassTeacherDashboardScreen({
   notes,
   noteSaveStatus,
   onNoteChange,
-  onOpenNoteSuggestion,
   onScrollToStudent,
   onStartTour,
   onPrintStudent,
@@ -282,7 +280,6 @@ export function ClassTeacherDashboardScreen({
             onUploadPriorYear={onUploadPriorYear}
             onRemovePriorYear={onRemovePriorYear}
             onNoteChange={onNoteChange}
-            onOpenNoteSuggestion={onOpenNoteSuggestion}
             onScrollToStudent={onScrollToStudent}
             onStartTour={onStartTour}
             onPrintStudent={onPrintStudent}
@@ -306,7 +303,6 @@ export function ClassTeacherDashboardScreen({
         onClose={() => setMeeting((current) => ({ ...current, open: false }))}
         onNoteChange={onNoteChange}
         onDecisionChange={onDecisionChange}
-        onOpenNoteSuggestion={onOpenNoteSuggestion}
         onUploadPriorYear={onUploadPriorYear}
         onRemovePriorYear={onRemovePriorYear}
       />
@@ -399,7 +395,6 @@ export function ClassTeacherStudentCard({
   onUploadPriorYear,
   onRemovePriorYear,
   onNoteChange,
-  onOpenNoteSuggestion,
   onScrollToStudent,
   onStartTour,
   onPrintStudent,
@@ -533,10 +528,6 @@ export function ClassTeacherStudentCard({
           <div className="section-row notes-heading">
             <h4>{t("student.teacherJudgement")}</h4>
             <div className="notes-heading-actions">
-              <Button variant="outline" size="sm" type="button" onClick={() => onOpenNoteSuggestion?.(student, analysis, displayName)}>
-                <Sparkles size={14} aria-hidden="true" />
-                {t("noteSuggestion.button")}
-              </Button>
               {noteStatus !== "idle" ? (
                 <span className={cn("note-save-state", `is-${noteStatus}`)} role="status">
                   {noteStatus === "saving" ? t("notes.saving") : noteStatus === "error" ? t("notes.error") : t("notes.saved")}

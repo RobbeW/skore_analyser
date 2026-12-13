@@ -919,13 +919,6 @@
   gap: 0.5rem;
 }
 
-.draft-note__hint {
-  flex: 1 1 16rem;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  font-weight: 400;
-}
-
 /* Grow with the text where supported (the rows attribute is the fallback). */
 .draft-note .ui-textarea {
   field-sizing: content;

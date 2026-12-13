@@ -1,7 +1,6 @@
 import React from "react";
 import { FileCheck2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { t } from "../../js/i18n.js";
@@ -17,8 +16,6 @@ export function DraftNoteField({ value, draft, onChange, placeholder, id }) {
     <div className={cn("draft-note", isDraft && "is-draft")}>
       {isDraft ? (
         <div className="draft-note__bar">
-          <Badge variant="secondary">{t("draftNote.badge")}</Badge>
-          <span className="draft-note__hint">{t("draftNote.hint")}</span>
           <Button variant="outline" size="sm" type="button" onClick={() => onChange(draft)}>
             <FileCheck2 size={14} aria-hidden="true" />
             {t("draftNote.accept")}
@@ -31,7 +28,6 @@ export function DraftNoteField({ value, draft, onChange, placeholder, id }) {
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         rows={isDraft ? Math.min(10, draft.split("\n").length + 2) : undefined}
-        aria-description={isDraft ? t("draftNote.hint") : undefined}
       />
     </div>
   );
