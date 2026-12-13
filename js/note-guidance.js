@@ -376,8 +376,11 @@ export const DRAFT_NOTE_RULES = {
 
 /**
  * Short draft note for the class council in plain language, without numbers, following the
- * Leerpunt feedback guide: what goes well, what needs work, and one concrete next step that
- * is followed up. The evidence (results and their course, exam vs daily work, the track's
+ * Leerpunt guide "Feedback die het leren verbetert": strengths and work points kept apart
+ * (rec. 2, p. 33), focus on task, process and self-regulation rather than the person (p. 27-30),
+ * comparison with the pupil's own earlier results instead of classmates (p. 32), short and to
+ * the point (rec. 3, p. 39), and one concrete next step the pupil acts on and that is followed
+ * up (rec. 3, p. 43). The teacher reviews and takes it over (rec. 4: human input stays essential). The evidence (results and their course, exam vs daily work, the track's
  * school weights and hoofdvakken, last year's report) only decides which subjects are named
  * and in which order; it is not repeated as figures. No person labels, no guessed causes.
  * Returns { text, lines: [{ id, label, text }], sources: [], nextStep }; `sources` keeps the
@@ -445,11 +448,13 @@ export function buildClassTeacherDraftNote(student, analysis = {}, { prior = nul
   if (limited) {
     steps.push("Eerst de ontbrekende resultaten aanvullen.");
   } else if (focus.length) {
-    steps.push(`Met ${focus.length > 1 ? "de vakleraren" : "de vakleraar"} van ${joinNames(focus.map((item) => item.subject))} ${focus.length > 1 ? "per vak " : ""}één concreet werkpunt afspreken en dat opvolgen tot het volgende rapport.`);
+    // Rec. 3 (p. 43): the loop only closes when the pupil acts on it, so the pupil is part of the step.
+    steps.push(`Samen met de leerling en ${focus.length > 1 ? "de vakleraren" : "de vakleraar"} van ${joinNames(focus.map((item) => item.subject))} ${focus.length > 1 ? "per vak " : ""}één concreet werkpunt afspreken; bij het volgende rapport nagaan of het gelukt is.`);
+    // Exam lower than daily work: a self-regulation point, how the pupil prepares (rec. 2, p. 27).
     const examFocus = examLower.filter((gap) => focus.some((item) => item.subject === gap.subject));
-    if (examFocus.length) steps.push(`Voor ${names(examFocus)} de examenvoorbereiding samen bekijken.`);
+    if (examFocus.length) steps.push(`Voor ${names(examFocus)} met de leerling bekijken hoe de voorbereiding op examens verloopt.`);
   } else if (going.length) {
-    steps.push("Benoemen wat goed loopt en bekijken waar extra uitdaging kan.");
+    steps.push("Benoemen wat goed loopt en met de leerling bekijken waar extra uitdaging kan.");
   } else {
     steps.push("Zo verderzetten.");
   }

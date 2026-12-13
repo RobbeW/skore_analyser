@@ -876,8 +876,8 @@ function assertClassTeacherDraftNote() {
   assert(!/Frans kennis/.test(byId.work), "Concept: Frans kennis staat dubbel naast Frans");
   assert(byId.work.includes("Bij Wiskunde liggen de examens duidelijk lager dan het dagelijks werk."), `Concept: examen vs dagelijks werk (${byId.work})`);
   assert(byId.work.includes("Wiskunde ging achteruit dit jaar."), "Concept: achteruitgang dit jaar");
-  assert(byId.next.startsWith("Met de vakleraren van Wiskunde en Frans per vak één concreet werkpunt afspreken"), `Concept: volgende stap (${byId.next})`);
-  assert(byId.next.includes("Voor Wiskunde de examenvoorbereiding samen bekijken."), "Concept: examenvoorbereiding");
+  assert(byId.next.startsWith("Samen met de leerling en de vakleraren van Wiskunde en Frans per vak één concreet werkpunt afspreken; bij het volgende rapport nagaan of het gelukt is."), `Concept: volgende stap met de leerling en opvolging (${byId.next})`);
+  assert(byId.next.includes("Voor Wiskunde met de leerling bekijken hoe de voorbereiding op examens verloopt."), "Concept: examenvoorbereiding als zelfregulatie");
   assert(byId.next.includes("advies van vorig jaar"), "Concept: studiekeuze vs advies");
   assert(draft.sources.some((item) => item.includes("Wiskunde 44%")), "Concept: cijfers blijven traceerbaar in de bronnen");
   assert(!/\b(lui|slim|dom|ongemotiveerd|omdat|doordat|opvolgingsgrens)\b/i.test(draft.text), "Concept: persoonsgerichte, oorzakelijke of vaktaal");
