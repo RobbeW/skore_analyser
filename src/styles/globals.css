@@ -347,6 +347,20 @@ h4 {
   color: var(--muted-foreground);
 }
 
+.class-teacher-dashboard-screen .screen-heading {
+  flex-wrap: wrap;
+}
+
+.class-teacher-dashboard-screen .screen-heading > div {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.class-teacher-dashboard-screen .screen-heading > .ui-badge {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .upload-screen {
   position: relative;
   display: flex;
@@ -381,6 +395,7 @@ h4 {
   align-items: center;
   width: min(1180px, 100%);
   min-height: 0;
+  align-content: center;
   margin: auto;
   padding: clamp(2rem, 7vh, 5rem) 0 clamp(1.5rem, 5vh, 3rem);
   flex: 1 0 auto;
@@ -653,7 +668,11 @@ h4 {
 }
 
 .track-review-row {
-  grid-template-columns: minmax(120px, 0.45fr) minmax(190px, 0.55fr) minmax(0, 1fr);
+  grid-template-columns: minmax(120px, 0.45fr) minmax(0, 1fr);
+}
+
+.track-review-row .key-subject-list {
+  grid-column: 1 / -1;
 }
 
 .track-review-row p,
@@ -668,6 +687,11 @@ h4 {
   flex-wrap: wrap;
   gap: 0.35rem;
   min-width: 0;
+}
+
+.key-subject-list .ui-badge {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .class-teacher-issue-list {
@@ -893,6 +917,10 @@ h4 {
 .map-grid {
   grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr);
   align-items: start;
+}
+
+.detected-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 
 .setup-wizard {
@@ -1798,12 +1826,8 @@ h4 {
   min-width: 180px;
 }
 
-.class-teacher-subject-matrix-table td:first-child strong,
 .class-teacher-subject-matrix-table td:first-child small {
   display: block;
-}
-
-.class-teacher-subject-matrix-table td:first-child small {
   color: var(--primary);
   font-size: 0.74rem;
 }
@@ -1814,7 +1838,9 @@ h4 {
 
 /* Exam results (EX1, EX2, ...): own column in the table, diamond markers in the chart. */
 .class-teacher-subject-matrix-table th.is-exam-column,
-.class-teacher-subject-matrix-table td.is-exam-column {
+.class-teacher-subject-matrix-table td.is-exam-column,
+table.meeting-subjects th.is-exam-column,
+table.meeting-subjects td.is-exam-column {
   font-style: italic;
   border-left: 1px dashed var(--border);
 }
@@ -1858,6 +1884,10 @@ h4 {
   background: color-mix(in srgb, var(--destructive) 13%, var(--card));
   color: var(--destructive);
   font-weight: 800;
+}
+
+.class-teacher-student-table .student-table-name {
+  white-space: nowrap;
 }
 
 .class-teacher-student-table .class-teacher-interesting-column {
@@ -3473,6 +3503,7 @@ h4 {
 
   .upload-stage {
     width: min(760px, 100%);
+    gap: 1.75rem;
     padding-top: clamp(2rem, 5vh, 3rem);
     padding-bottom: clamp(1.5rem, 4vh, 2.5rem);
   }
@@ -3523,7 +3554,7 @@ h4 {
   }
 
   .upload-stage {
-    gap: 1rem;
+    gap: 1.5rem;
     padding-top: 1.5rem;
     padding-bottom: 1rem;
   }
@@ -3555,9 +3586,12 @@ h4 {
     height: 54px;
   }
 
-  .flow-indicator,
-  .stats-grid {
+  .flow-indicator {
     grid-template-columns: 1fr;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .mode-toggle,
@@ -3597,8 +3631,30 @@ h4 {
     justify-content: flex-start;
   }
 
+  /* school.css pins the card action to column 2; stack it under the title instead. */
+  .ui-card-header.student-card-header > .student-actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
   .ui-table {
     min-width: 500px;
+  }
+}
+
+/* Narrow screens: charts keep a readable size and scroll sideways instead of shrinking. */
+@media screen and (max-width: 720px) {
+  .class-teacher-lines-chart,
+  .chart-panel .ui-card-content {
+    overflow-x: auto;
+  }
+
+  .class-teacher-lines-chart > .chart-svg {
+    min-width: 620px;
+  }
+
+  .chart-panel .ui-card-content > .chart-svg:not(.compact-chart) {
+    min-width: 460px;
   }
 }
 

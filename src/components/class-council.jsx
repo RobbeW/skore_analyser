@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils";
 import { t } from "../../js/i18n.js";
 import { anonymousName, formatGrade, formatNumber, shortLabel } from "../lib/app-helpers.jsx";
-import { loadedPeriods, periodShortLabel,
+import { classTeacherCardColumns, classTeacherColumnValue,
   classTeacherDetailFlags,
   classTeacherFlagVariant,
   classTeacherHasMainSubjectDanger,
@@ -153,7 +153,7 @@ export function ClassHeatmap({ c, analysis, students, anonymised, feedback, deci
   );
 }
 
-function SubjectMiniTable({ student, periods, prior = null }) {
+function SubjectMiniTable({ c, student, columns, prior = null }) {
   return (
     <div className="table-scroll">
       <table className="meeting-subjects">
@@ -161,7 +161,16 @@ function SubjectMiniTable({ student, periods, prior = null }) {
           <tr>
             <th scope="col">{t("detected.subject")}</th>
             {prior ? <th scope="col" className="prior-column">{t("prior.column")}</th> : null}
-            {periods.map((period) => <th key={period.id} scope="col">{shortLabel(periodShortLabel(period), 12)}</th>)}
+            {columns.map((column) => (
+              <th
+                key={column.id}
+                scope="col"
+                className={column.isExam ? "is-exam-column" : undefined}
+                title={column.isExam && c ? c("classTeacherExamColumnTitle", { period: column.label }) : undefined}
+              >
+                {shortLabel(column.shortLabel, 12)}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -169,11 +178,12 @@ function SubjectMiniTable({ student, periods, prior = null }) {
             <tr key={line.subject} className={line.isKeySubject ? "is-key" : undefined}>
               <th scope="row">{line.subject}</th>
               {prior ? <td className="prior-column"><PriorCell prior={prior} subject={line.subject} /></td> : null}
-              {periods.map((period) => {
-                const point = (line.points || []).find((item) => item.periodId === period.id);
+              {columns.map((column) => {
+                const point = (line.points || []).find((item) => item.periodId === column.periodId);
+                const value = classTeacherColumnValue(point, column);
                 return (
-                  <td key={period.id} className={cn("heat", `heat--${heatTone(point?.value)}`)}>
-                    {Number.isFinite(point?.value) ? formatNumber(point.value) : "–"}
+                  <td key={column.id} className={cn("heat", `heat--${heatTone(value)}`, column.isExam && "is-exam-column")}>
+                    {value !== null ? formatNumber(value) : "–"}
                   </td>
                 );
               })}
@@ -263,6 +273,7 @@ export function MeetingMode({
 }) {
   const student = students[index];
   const contentRef = useEnter(student?.id || "none", { y: 6 });
+  const columns = useMemo(() => classTeacherCardColumns(analysis), [analysis]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -350,7 +361,7 @@ export function MeetingMode({
 
             <section className="meeting__panel">
               <h3>{c("classTeacherSubjectMatrix")}</h3>
-              <SubjectMiniTable student={student} periods={loadedPeriods(analysis)} prior={prior} />
+              <SubjectMiniTable c={c} student={student} columns={columns} prior={prior} />
             </section>
           </div>
 

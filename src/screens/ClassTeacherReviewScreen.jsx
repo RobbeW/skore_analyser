@@ -299,7 +299,7 @@ export function SchoolWeightsCard({ c, table }) {
                 <TableRow key={item.code}>
                   <TableCell>
                     <strong>{item.subject}</strong>
-                    {item.isMajor ? <small> · major</small> : item.isMinor ? <small> · minor</small> : null}
+                    {item.isMajor ? <small> · {c("weightsMajor")}</small> : item.isMinor ? <small> · {c("weightsMinor")}</small> : null}
                   </TableCell>
                   <TableCell className="table-cell-numeric">{item.hours}</TableCell>
                   <TableCell className="table-cell-numeric">{item.hasExam || table.noExamMultiplier === 1 ? item.dw : `${item.dw} x ${table.noExamMultiplier}`}</TableCell>
