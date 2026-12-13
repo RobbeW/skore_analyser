@@ -809,7 +809,7 @@ function assertNoteGuidance() {
     flags: [],
   }, { periods: [{}, {}, {}], students: [] });
   assertEqual(classTeacherSuggestion.primaryPattern, "main_subject_below_threshold", "Klassenleraar notitievoorstel: hoofdvak");
-  assert(/hoofdvakken/i.test(classTeacherSuggestion.text), "Klassenleraar notitievoorstel benoemt hoofdvakken niet");
+  assert(/hoofdvak/i.test(classTeacherSuggestion.text), "Klassenleraar notitievoorstel benoemt hoofdvakken niet");
 
   const appended = appendSuggestionToNote("Bestaande notitie.", "Nieuw voorstel.");
   assertEqual(appended, "Bestaande notitie.\n\nNieuw voorstel.", "Notitievoorstel wordt niet correct toegevoegd");
@@ -869,26 +869,22 @@ function assertClassTeacherDraftNote() {
   const draft = buildClassTeacherDraftNote(student, analysis, { prior, feedbackEntries });
   const byId = Object.fromEntries(draft.lines.map((item) => [item.id, item.text]));
 
-  assert(byId.picture?.includes("Totaal 58% (Semester 1)"), `Concept: totaal en periode ontbreken (${byId.picture})`);
-  assert(byId.picture.indexOf("Wiskunde") < byId.picture.indexOf("Aardrijkskunde"), "Concept: zwaarder wegend hoofdvak moet eerst");
-  assert(byId.picture.includes("weegt 20%"), "Concept: schoolgewicht ontbreekt");
-  assert(byId.picture.includes("Frans 55% (weegt 15%; kennis 48%)"), `Concept: Frans kennis niet onder Frans gevouwen (${byId.picture})`);
-  assert(!/Frans kennis/.test(byId.picture), "Concept: Frans kennis staat dubbel");
-  assertEqual(byId.strengths, "Nederlands 81%.", "Concept: sterke punten apart");
-  assert(byId.course?.includes("Wiskunde (DW 60%, EX1 35%)"), `Concept: examen vs dagelijks werk ontbreekt (${byId.course})`);
-  assert(byId.course.includes("Wiskunde 62% → 44%"), "Concept: daling sinds eerste rapport ontbreekt");
-  assert(byId.prior?.includes("Wiskunde 66% → nu 44%"), `Concept: vergelijking met vorig jaar ontbreekt (${byId.prior})`);
-  assert(byId.prior.includes('advies: "De klassenraad adviseert de studierichting Economische wetenschappen"'), "Concept: afwijkend advies vorig jaar ontbreekt");
-  assert(byId.feedback?.includes("Wiskunde: \"Toetsen zijn onvolledig ingediend.\""), "Concept: vakfeedback ontbreekt");
-  assert(byId.next?.includes("vakleraren van Wiskunde en Frans"), `Concept: vervolgstap ontbreekt (${byId.next})`);
-  assert(byId.next.includes("examenaanpak voor Wiskunde"), "Concept: examenaanpak ontbreekt");
-  assert(byId.next.includes("Nog geen vakfeedback voor Frans"), "Concept: ontbrekende vakfeedback niet zichtbaar");
-  assert(byId.next.includes("advies van vorig jaar"), "Concept: studiekeuze vs advies ontbreekt");
-  assert(!/\b(lui|slim|dom|ongemotiveerd|omdat|doordat)\b/i.test(draft.text), "Concept: persoonsgerichte of oorzakelijke taal");
+  assertEqual(draft.lines.map((item) => item.label).join(","), "Sterk,Werkpunt,Volgende stap", "Concept: Leerpunt-structuur (sterk, werkpunt, volgende stap)");
+  assert(!/\d/.test(draft.text), `Concept bevat cijfers: ${draft.text}`);
+  assertEqual(byId.good, "Nederlands loopt goed.", "Concept: wat goed gaat");
+  assert(byId.work.startsWith("De hoofdvakken Wiskunde, Frans en Aardrijkskunde vragen aandacht."), `Concept: werkpunten, zwaarste hoofdvak eerst (${byId.work})`);
+  assert(!/Frans kennis/.test(byId.work), "Concept: Frans kennis staat dubbel naast Frans");
+  assert(byId.work.includes("Bij Wiskunde liggen de examens duidelijk lager dan het dagelijks werk."), `Concept: examen vs dagelijks werk (${byId.work})`);
+  assert(byId.work.includes("Wiskunde ging achteruit dit jaar."), "Concept: achteruitgang dit jaar");
+  assert(byId.next.startsWith("Met de vakleraren van Wiskunde en Frans per vak één concreet werkpunt afspreken"), `Concept: volgende stap (${byId.next})`);
+  assert(byId.next.includes("Voor Wiskunde de examenvoorbereiding samen bekijken."), "Concept: examenvoorbereiding");
+  assert(byId.next.includes("advies van vorig jaar"), "Concept: studiekeuze vs advies");
+  assert(draft.sources.some((item) => item.includes("Wiskunde 44%")), "Concept: cijfers blijven traceerbaar in de bronnen");
+  assert(!/\b(lui|slim|dom|ongemotiveerd|omdat|doordat|opvolgingsgrens)\b/i.test(draft.text), "Concept: persoonsgerichte, oorzakelijke of vaktaal");
 
   const empty = buildClassTeacherDraftNote({ subjectLines: [] }, {});
-  assert(empty.text.startsWith("Voorstel: Vul eerst ontbrekende resultaten aan"), "Concept zonder gegevens vraagt eerst resultaten");
-  logPass("Conceptnotitie klassenleraar: gewichten, hoofdvakken, verloop, vorig jaar, vakfeedback en vervolgstap.");
+  assertEqual(empty.text, "Volgende stap: Eerst de ontbrekende resultaten aanvullen.", "Concept zonder gegevens vraagt eerst resultaten");
+  logPass("Conceptnotitie klassenleraar: Leerpunt-structuur zonder cijfers, gewichten, hoofdvakken, verloop en vorig jaar.");
 }
 
 function assertNoBlockingReportWarnings(report) {

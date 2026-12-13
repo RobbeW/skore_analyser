@@ -366,22 +366,22 @@ export function generateClassTeacherNoteSuggestion(student, analysis = {}, evide
 // ---------------------------------------------------------------------------
 
 export const DRAFT_NOTE_RULES = {
-  alarm: 60, // school policy: opvolgingsgrens per vak (same as the alarm summary)
-  strong: 70, // a result worth naming as a strength
+  alarm: 60, // school policy: a subject under this needs attention (same as the alarm summary)
+  strong: 70, // a result worth naming as going well
   examGap: 15, // points between dagelijks werk and examen in the same report
-  trendDrop: 10, // points lost in a hoofdvak since the first report of the year
+  trendChange: 10, // points up or down in a hoofdvak since the first report of the year
   priorDrop: 15, // points below last year's result in the same hoofdvak
-  priorWeakBefore: 50,
-  maxListed: 4,
+  maxNamed: 3,
 };
 
 /**
- * Short draft note for the class council, built only from evidence the app holds: subject
- * results and their course over the reports, exam vs daily work, the track's school weights
- * and hoofdvakken, last year's report (PDF) and imported subject-teacher feedback.
- * Follows the Leerpunt feedback guide: describes results (no person labels, no causes),
- * keeps strengths apart from work points, names what is missing and ends with a next step.
- * Returns { text, lines: [{ id, label, text }], sources: [], nextStep }.
+ * Short draft note for the class council in plain language, without numbers, following the
+ * Leerpunt feedback guide: what goes well, what needs work, and one concrete next step that
+ * is followed up. The evidence (results and their course, exam vs daily work, the track's
+ * school weights and hoofdvakken, last year's report) only decides which subjects are named
+ * and in which order; it is not repeated as figures. No person labels, no guessed causes.
+ * Returns { text, lines: [{ id, label, text }], sources: [], nextStep }; `sources` keeps the
+ * figures behind the text for traceability.
  */
 export function buildClassTeacherDraftNote(student, analysis = {}, { prior = null, feedbackEntries = [] } = {}) {
   const rules = DRAFT_NOTE_RULES;
@@ -392,121 +392,81 @@ export function buildClassTeacherDraftNote(student, analysis = {}, { prior = nul
   const lines = [];
   const sources = [];
   const add = (id, label, text) => { if (text) lines.push({ id, label, text }); };
+  const names = (items) => joinNames(items.slice(0, rules.maxNamed).map((item) => item.subject));
 
-  // Beeld (feed back): total and subjects under the opvolgingsgrens, heaviest first.
-  const total = numberOrNull(student?.finalWeighted);
-  const loaded = (analysis?.periods || []).filter((period) => !period.missing);
-  const latestLabel = loaded.length ? loaded[loaded.length - 1].label : "";
+  // Evidence. Heavier subjects (school weights) come first among the hoofdvakken.
   const impact = (item) => (rules.alarm - item.score) * (item.share ?? 0.05);
   const concerns = subjects
     .filter((item) => item.score < rules.alarm)
     .sort((a, b) => Number(b.isKey) - Number(a.isKey) || impact(b) - impact(a));
   const keyConcerns = withoutListedParts(concerns.filter((item) => item.isKey), concerns);
   const otherConcerns = withoutListedParts(concerns.filter((item) => !item.isKey), concerns);
-  // Parts of a listed subject (Frans kennis/vaardigheden) are folded into that subject.
-  const partsOf = (item, pool) => pool
-    .filter((other) => SUBJECT_COMPONENTS.get(other.subject) === item.subject)
-    .map((other) => `${other.subject.slice(item.subject.length).trim()} ${pct(other.score)}`);
-  const describe = (item, withWeight, pool = []) => {
-    const extras = [withWeight && item.share ? `weegt ${formatScore(item.share * 100)}%` : "", ...partsOf(item, pool)].filter(Boolean);
-    return `${item.subject} ${pct(item.score)}${extras.length ? ` (${extras.join("; ")})` : ""}`;
-  };
-  const listOf = (items, withWeight) => {
-    const shown = items.slice(0, rules.maxListed).map((item, index) => describe(item, withWeight && index < 2, concerns));
-    return items.length > rules.maxListed ? `${shown.join(", ")} +${items.length - rules.maxListed}` : shown.join(", ");
-  };
-  const picture = [
-    total != null ? `Totaal ${pct(total)}${latestLabel ? ` (${latestLabel})` : ""}.` : "",
-    keyConcerns.length ? `Hoofdvakken onder ${rules.alarm}%: ${listOf(keyConcerns, true)}.` : "",
-    otherConcerns.length ? `${keyConcerns.length ? "Andere vakken" : "Vakken"} onder ${rules.alarm}%: ${listOf(otherConcerns, !keyConcerns.length)}.` : "",
-    !concerns.length && subjects.length ? `Geen vakken onder ${rules.alarm}%.` : "",
-  ].filter(Boolean).join(" ");
-  add("picture", "Beeld", picture);
-  if (total != null) sources.push(`Totaal: ${pct(total)}${latestLabel ? ` (${latestLabel})` : ""}.`);
-  if (concerns.length) sources.push(`Onder ${rules.alarm}%: ${concerns.map((item) => describe(item, true)).join(", ")}.`);
-  if (shares.size) sources.push(`Gewichten: ${analysis.schoolWeights.trackCode || ""} ${analysis.schoolWeights.period || ""}`.trim() + ".");
+  const goodPool = subjects.filter((item) => item.score >= rules.strong);
+  const going = withoutListedParts(goodPool, goodPool).sort((a, b) => Number(b.isKey) - Number(a.isKey) || b.score - a.score);
+  const course = subjects.filter((item) => item.isKey).map((item) => ({ ...item, ...firstAndLatest(item.line) }))
+    .filter((item) => item.first && item.latest && item.first.periodId !== item.latest.periodId);
+  const rising = course.filter((item) => item.latest.value - item.first.value >= rules.trendChange);
+  const falling = course.filter((item) => item.first.value - item.latest.value >= rules.trendChange)
+    .sort((a, b) => (b.first.value - b.latest.value) - (a.first.value - a.latest.value));
+  const examLower = examDailyWorkGaps(subjects, analysis, rules.examGap).filter((gap) => gap.examLower);
+  const belowLastYear = prior
+    ? subjects.filter((item) => item.isKey).filter((item) => {
+      const before = priorValueFor(prior, item.subject);
+      return before?.source === "same" && before.value - item.score >= rules.priorDrop;
+    })
+    : [];
+  const advice = classifyPriorAdvice(prior?.decision?.advies);
+  const adviceMismatch = advice.tracks.length && analysis?.track?.label && !advice.tracks.some((track) => trackMatchesAdvice(analysis.track.label, track));
+  const adviceNeedsCheck = Boolean(prior) && (advice.kind === "against" || adviceMismatch || Boolean(advice.condition));
+  const limited = subjects.length < 3 || numberOrNull(student?.finalWeighted) == null;
 
-  // Sterk: strengths stay apart from work points.
-  const strengthPool = subjects.filter((item) => item.score >= rules.strong);
-  const strengths = withoutListedParts(strengthPool, strengthPool)
-    .sort((a, b) => Number(b.isKey) - Number(a.isKey) || b.score - a.score)
-    .slice(0, 3);
-  add("strengths", "Sterk", strengths.length ? `${strengths.map((item) => describe(item, false)).join(", ")}.` : "");
+  // Wat goed gaat.
+  const good = [];
+  if (going.length) good.push(`${names(going)} ${going.length > 1 ? "lopen" : "loopt"} goed.`);
+  if (rising.length) good.push(`${names(rising)} ${rising.length > 1 ? "gingen" : "ging"} vooruit dit jaar.`);
+  if (!good.length && !concerns.length && subjects.length) good.push("De resultaten zijn over de vakken heen in orde.");
+  add("good", "Sterk", good.join(" "));
 
-  // Verloop: exam vs daily work in the latest report with exams, and the course since the first report.
-  const course = [];
-  const examGaps = examDailyWorkGaps(subjects, analysis, rules.examGap);
-  const examLower = examGaps.filter((gap) => gap.examLower).slice(0, 2);
-  const examHigher = examGaps.filter((gap) => !gap.examLower).slice(0, 2);
-  const gapText = (gap) => `${gap.subject} (DW ${pct(gap.dailyWork)}, ${gap.label} ${pct(gap.exam)})`;
-  if (examLower.length) course.push(`Examen lager dan dagelijks werk: ${examLower.map(gapText).join(", ")}.`);
-  if (examHigher.length) course.push(`Examen hoger dan dagelijks werk: ${examHigher.map(gapText).join(", ")}.`);
-  const drops = subjects
-    .filter((item) => item.isKey)
-    .map((item) => ({ ...item, ...firstAndLatest(item.line) }))
-    .filter((item) => item.first && item.latest && item.first.periodId !== item.latest.periodId && item.first.value - item.latest.value >= rules.trendDrop)
-    .sort((a, b) => (b.first.value - b.latest.value) - (a.first.value - a.latest.value))
-    .slice(0, 2);
-  if (drops.length) course.push(`Gedaald dit jaar: ${drops.map((item) => `${item.subject} ${pct(item.first.value)} → ${pct(item.latest.value)}`).join(", ")}.`);
-  add("course", "Verloop", course.join(" "));
-  sources.push(...course);
-
-  // Vorig jaar: last year's report (PDF).
-  let adviceNeedsCheck = false;
-  if (prior) {
-    const parts = [];
-    if (Number.isFinite(prior.overall?.tot)) parts.push(`totaal ${pct(prior.overall.tot)}`);
-    const compared = subjects
-      .filter((item) => item.isKey)
-      .map((item) => ({ item, before: priorValueFor(prior, item.subject) }))
-      .filter(({ item, before }) => before?.source === "same" && (before.value - item.score >= rules.priorDrop || (before.value < rules.priorWeakBefore && item.score < rules.alarm)))
-      .slice(0, 2);
-    if (compared.length) parts.push(compared.map(({ item, before }) => `${item.subject} ${pct(before.value)} → nu ${pct(item.score)}`).join(", "));
-    const decision = prior.decision || {};
-    if (/\b[BC]-attest\b|uitsluiting|clausuler|niet geslaagd/i.test(`${decision.beslissing} ${decision.studiebewijs}`)) {
-      parts.push(`beslissing: ${[decision.beslissing, decision.studiebewijs].filter(Boolean).join(", ")}`);
-    }
-    const advice = classifyPriorAdvice(decision.advies);
-    const mismatch = advice.tracks.length && analysis?.track?.label && !advice.tracks.some((track) => trackMatchesAdvice(analysis.track.label, track));
-    if (advice.kind === "against" || mismatch || advice.condition) {
-      adviceNeedsCheck = true;
-      parts.push(`advies: "${clip(decision.advies, 160).replace(/[.;:\s]+$/, "")}"`);
-    }
-    const head = [prior.schoolYear, prior.classCode].filter(Boolean).join(", ");
-    const text = parts.length ? `${head ? `(${head}) ` : ""}${parts.join("; ")}.` : "";
-    add("prior", "Vorig jaar", text);
-    if (text) sources.push(`Rapport vorig jaar ${text}`);
+  // Werkpunten.
+  const work = [];
+  if (keyConcerns.length) {
+    work.push(`${keyConcerns.length > 1 ? "De hoofdvakken" : "Het hoofdvak"} ${names(keyConcerns)} ${keyConcerns.length > 1 ? "vragen" : "vraagt"} aandacht${otherConcerns.length ? `, net als ${names(otherConcerns)}` : ""}.`);
+  } else if (otherConcerns.length) {
+    work.push(`${names(otherConcerns)} ${otherConcerns.length > 1 ? "vragen" : "vraagt"} aandacht.`);
   }
+  if (examLower.length) work.push(`Bij ${names(examLower)} liggen de examens duidelijk lager dan het dagelijks werk.`);
+  if (falling.length) work.push(`${names(falling)} ${falling.length > 1 ? "gingen" : "ging"} achteruit dit jaar.`);
+  else if (belowLastYear.length) work.push(`${names(belowLastYear)} ${belowLastYear.length > 1 ? "liggen" : "ligt"} duidelijk lager dan vorig jaar.`);
+  add("work", "Werkpunt", work.join(" "));
 
-  // Vakleraren: imported subject feedback, subjects under the grens first.
-  const concernNames = new Set(concerns.map((item) => item.subject.toLowerCase()));
-  const feedbackLines = (feedbackEntries || [])
-    .filter(({ item }) => item?.note || item?.signals?.length)
-    .sort((a, b) => Number(concernNames.has(String(b.subject).toLowerCase())) - Number(concernNames.has(String(a.subject).toLowerCase())))
-    .slice(0, 2)
-    .map(({ subject, item }) => `${subject}: "${clip(item.note || item.signals.join(", "), 110)}"`);
-  add("feedback", "Vakleraren", feedbackLines.length ? `${feedbackLines.join(" ")}` : "");
-  sources.push(...feedbackLines.map((line) => `Vakfeedback ${line}`));
-
-  // Voorstel (feed forward) and what is still missing.
+  // Volgende stap: one concrete, followed-up action.
   const steps = [];
-  const focus = (keyConcerns.length ? keyConcerns : concerns).slice(0, 2).map((item) => item.subject);
-  if (subjects.length < 3 || total == null) {
-    steps.push("Vul eerst ontbrekende resultaten aan voor er een besluit volgt.");
+  const focus = (keyConcerns.length ? keyConcerns : otherConcerns).slice(0, 2);
+  if (limited) {
+    steps.push("Eerst de ontbrekende resultaten aanvullen.");
   } else if (focus.length) {
-    steps.push(`Spreek met ${focus.length > 1 ? "de vakleraren" : "de vakleraar"} van ${joinNames(focus)} af welke leerdoelen voorrang krijgen en hoe dit tot het volgende rapport opgevolgd wordt.`);
-    const examFocus = examLower.filter((gap) => focus.includes(gap.subject)).map((gap) => gap.subject);
-    if (examFocus.length) steps.push(`Bekijk samen de examenaanpak voor ${joinNames(examFocus)}.`);
-    const withoutFeedback = focus.filter((subject) => !(feedbackEntries || []).some((entry) => String(entry.subject).toLowerCase() === subject.toLowerCase()));
-    if (withoutFeedback.length) steps.push(`Nog geen vakfeedback voor ${joinNames(withoutFeedback)}.`);
-  } else if (strengths.length) {
-    steps.push("Benoem de sterke punten en bespreek waar verdieping of extra uitdaging past.");
+    steps.push(`Met ${focus.length > 1 ? "de vakleraren" : "de vakleraar"} van ${joinNames(focus.map((item) => item.subject))} ${focus.length > 1 ? "per vak " : ""}één concreet werkpunt afspreken en dat opvolgen tot het volgende rapport.`);
+    const examFocus = examLower.filter((gap) => focus.some((item) => item.subject === gap.subject));
+    if (examFocus.length) steps.push(`Voor ${names(examFocus)} de examenvoorbereiding samen bekijken.`);
+  } else if (going.length) {
+    steps.push("Benoemen wat goed loopt en bekijken waar extra uitdaging kan.");
   } else {
-    steps.push("Geen vak onder de opvolgingsgrens; vul aan met observaties van de vakleraren waar nodig.");
+    steps.push("Zo verderzetten.");
   }
-  if (adviceNeedsCheck) steps.push("Leg de huidige studiekeuze naast het advies van vorig jaar.");
+  if (adviceNeedsCheck) steps.push("De studiekeuze bespreken in het licht van het advies van vorig jaar.");
   const nextStep = steps.join(" ");
-  add("next", "Voorstel", nextStep);
+  add("next", "Volgende stap", nextStep);
+
+  // The figures behind the text (not shown in the note).
+  if (numberOrNull(student?.finalWeighted) != null) sources.push(`Totaal: ${pct(student.finalWeighted)}.`);
+  if (concerns.length) sources.push(`Onder ${rules.alarm}%: ${concerns.map((item) => `${item.subject} ${pct(item.score)}`).join(", ")}.`);
+  if (going.length) sources.push(`Vanaf ${rules.strong}%: ${going.map((item) => `${item.subject} ${pct(item.score)}`).join(", ")}.`);
+  if (examLower.length) sources.push(`Examen lager dan DW: ${examLower.map((gap) => `${gap.subject} DW ${pct(gap.dailyWork)} / ${gap.label} ${pct(gap.exam)}`).join(", ")}.`);
+  if (shares.size) sources.push(`Schoolgewichten: ${[analysis.schoolWeights.trackCode, analysis.schoolWeights.period].filter(Boolean).join(" ")}.`);
+  if (prior) sources.push(`Rapport vorig jaar${prior.schoolYear ? ` ${prior.schoolYear}` : ""}${adviceNeedsCheck ? `, advies: ${clip(prior.decision?.advies, 160)}` : ""}.`);
+  for (const { subject, item } of feedbackEntries || []) {
+    if (item?.note) sources.push(`Vakfeedback ${subject}: ${clip(item.note, 110)}`);
+  }
 
   return {
     text: lines.map((line) => `${line.label}: ${line.text}`).join("\n"),
