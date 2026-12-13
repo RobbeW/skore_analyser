@@ -153,6 +153,7 @@ function buildPeriodEntries(expectedPeriods, reportsByPeriod, warnings) {
       optional: Boolean(period.optional),
       interim: Boolean(period.interim),
       optionalOverallScore: Boolean(period.optionalOverallScore),
+      examMetric: period.examMetric || "",
     };
   });
 
@@ -262,6 +263,7 @@ function collectStudents(reports, periods, subjectMap, warnings) {
         periodLabel: period.label,
         value: numberOrNull(reportStudent.overallScore),
         sourceMetric: reportStudent.overallSourceMetric || "",
+        examValue: period.examMetric ? numberOrNull(reportStudent.overallMetrics?.[period.examMetric]) : null,
         sourceFile: report.fileName,
       };
 
@@ -311,6 +313,8 @@ function buildSubjectLines(student, subjectMap, periods) {
         periodLabel: period.label,
         value: numberOrNull(score?.score),
         sourceMetric: score?.sourceMetric || "",
+        // Exam result of this semester/trimester (EX1, EX2, ...), shown as its own column and dot.
+        examValue: period.examMetric ? numberOrNull(score?.metrics?.[period.examMetric]) : null,
         sourceFile: score?.sourceFile || "",
         isMissing: !Number.isFinite(score?.score),
       };

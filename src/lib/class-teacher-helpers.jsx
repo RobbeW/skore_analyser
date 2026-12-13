@@ -200,6 +200,43 @@ export function loadedPeriods(analysis) {
 }
 
 /** "2/4" for semester/year reports; interim reports (Dagelijks werk) are counted separately. */
+/**
+ * Columns for the leerlingkaart chart and table: every loaded report, with an exam column
+ * (EX1, EX2, ...) just before each semester/trimester report whose exam results anyone in
+ * the class has. Decided class-wide so every card shows the same columns.
+ */
+export function classTeacherCardColumns(analysis) {
+  const students = analysis?.students || [];
+  const hasExam = (periodId) => students.some((student) => (
+    (student.overallScores || []).some((entry) => entry.periodId === periodId && Number.isFinite(entry.examValue))
+    || (student.subjectLines || []).some((line) => (line.points || []).some((point) => point.periodId === periodId && Number.isFinite(point.examValue)))
+  ));
+  const columns = [];
+  for (const period of loadedPeriods(analysis)) {
+    if (period.examMetric && hasExam(period.id)) {
+      columns.push({ id: `${period.id}:exam`, periodId: period.id, label: period.examMetric, shortLabel: period.examMetric, isExam: true });
+    }
+    columns.push({ id: period.id, periodId: period.id, label: period.label, shortLabel: periodShortLabel(period), isExam: false });
+  }
+  return columns;
+}
+
+/** The value a line point has in a card column: the exam result for exam columns, else the report score. */
+export function classTeacherColumnValue(point, column) {
+  const value = column?.isExam ? point?.examValue : point?.value;
+  return Number.isFinite(value) ? value : null;
+}
+
+export const CRITICAL_THRESHOLD = 50;
+
+/** "critical" below 50, "weak" below the alarm threshold (60), else "". */
+export function classTeacherScoreTone(value) {
+  if (!Number.isFinite(value)) return "";
+  if (value < CRITICAL_THRESHOLD) return "critical";
+  if (value < ALARM_THRESHOLD) return "weak";
+  return "";
+}
+
 export function formatPeriodCount(totals = {}) {
   const interim = totals.interimPeriodCount || 0;
   const required = totals.requiredPeriodCount ?? totals.periodCount ?? 0;

@@ -65,7 +65,7 @@ import { FlowIndicator } from "../components/setup-parts.jsx";
 import { SortHeader, StatCard } from "../components/student-card.jsx";
 import { CLASS_TEACHER_LINE_COLORS, FEATURES } from "../lib/app-constants.jsx";
 import { anonymousName, clamp, classTeacherAxisTicks, classTeacherChartDomain, formatGrade, formatNumber, shortLabel, unique } from "../lib/app-helpers.jsx";
-import { loadedPeriods, periodShortLabel, classTeacherDefaultSubjects, classTeacherDetailFlags, classTeacherFlagVariant, classTeacherHasMainSubjectDanger, classTeacherMainSubjectDangerLabel, classTeacherPolishNotices, classTeacherStudentSummary, filterClassTeacherStudents, normaliseSelectedClassTeacherSubjects, sortClassTeacherStudents } from "../lib/class-teacher-helpers.jsx";
+import { loadedPeriods, periodShortLabel, classTeacherCardColumns, classTeacherColumnValue, classTeacherScoreTone, classTeacherDefaultSubjects, classTeacherDetailFlags, classTeacherFlagVariant, classTeacherHasMainSubjectDanger, classTeacherMainSubjectDangerLabel, classTeacherPolishNotices, classTeacherStudentSummary, filterClassTeacherStudents, normaliseSelectedClassTeacherSubjects, sortClassTeacherStudents } from "../lib/class-teacher-helpers.jsx";
 import { SlideIndicator, useChartReveal } from "../lib/use-motion.jsx";
 import { ClassTeacherNoticeList } from "./ClassTeacherReviewScreen.jsx";
 import { PriorCell, PriorSignalList, PriorYearButton, priorYearSignals } from "../components/prior-year.jsx";
@@ -120,7 +120,10 @@ export function ClassTeacherDashboardScreen({
   // Same rule as the filter it opens, so the number always matches the list.
   const keyRiskCount = mainSubjectDangerStudents.length;
   const positiveCount = students.filter((student) => student.flags?.some((flag) => flag.type === "positive_stable_profile")).length;
-  const polishNotices = classTeacherPolishNotices(analysis, c);
+  // Report and weighting notes belong to the Controle step; the dashboard only names the reports.
+  const polishNotices = classTeacherPolishNotices(analysis, c)
+    .filter((notice) => !["missing-period", "weighted-overall", "estimated-overall"].includes(notice.id));
+  const loadedReportLabels = loadedPeriods(analysis).map((period) => periodShortLabel(period));
   const updateDashboardFilters = (patch) => setDashboardFilters((current) => ({ ...current, ...patch }));
   const toggleFocus = (focus) => updateDashboardFilters({ focus: dashboardFilters.focus === focus ? "all" : focus });
   const feedbackCount = Object.keys(subjectFeedback).length;
@@ -150,6 +153,9 @@ export function ClassTeacherDashboardScreen({
         <div className="screen-heading">
           <div>
             <h2>{c("classTeacherDashboardTitle")}: {analysis.classCode}</h2>
+            {loadedReportLabels.length ? (
+              <p className="class-teacher-report-basis">{c("classTeacherReportBasis", { labels: loadedReportLabels.join(", ") })}</p>
+            ) : null}
           </div>
           <Badge variant="secondary">{analysis.track?.label || t("option.notAvailable")}</Badge>
         </div>
@@ -408,6 +414,7 @@ export function ClassTeacherStudentCard({
   const visibleSubjects = normaliseSelectedClassTeacherSubjects(student, selectedSubjects);
   const summary = classTeacherStudentSummary(student, c);
   const detailFlags = classTeacherDetailFlags(student);
+  const columns = useMemo(() => classTeacherCardColumns(analysis), [analysis]);
 
   function toggleSubject(subject) {
     setSelectedSubjects((current) => {
@@ -490,7 +497,7 @@ export function ClassTeacherStudentCard({
             onAllSubjects={showAllSubjects}
             onNone={showNoSubjects}
           />
-          <ClassTeacherLinesChart c={c} student={student} periods={loadedPeriods(analysis)} selectedSubjects={visibleSubjects} scaleMode={scaleMode} prior={prior} />
+          <ClassTeacherLinesChart c={c} student={student} columns={columns} selectedSubjects={visibleSubjects} scaleMode={scaleMode} prior={prior} />
         </section>
 
         <section className="card-section card-section--summary" data-tour-part="advice">
@@ -514,7 +521,7 @@ export function ClassTeacherStudentCard({
             <h4>{c("classTeacherSubjectMatrix")}</h4>
             <span>{analysis.track?.label || ""}</span>
           </div>
-          <ClassTeacherSubjectMatrix c={c} student={student} periods={loadedPeriods(analysis)} prior={prior} />
+          <ClassTeacherSubjectMatrix c={c} student={student} columns={columns} prior={prior} />
         </section>
 
         <section className="card-section notes-section" data-tour-part="notes">
@@ -571,7 +578,7 @@ export function ClassTeacherSubjectPicker({ c, student, selectedSubjects, onTogg
   );
 }
 
-export function ClassTeacherLinesChart({ c, student, periods, selectedSubjects, scaleMode = "full", prior = null }) {
+export function ClassTeacherLinesChart({ c, student, columns = [], selectedSubjects, scaleMode = "full", prior = null }) {
   const linesRevealRef = useChartReveal(`${student.id}-${selectedSubjects.join("|")}-${scaleMode}-${prior ? "p" : ""}`);
   const width = 760;
   const height = 252;
@@ -580,10 +587,9 @@ export function ClassTeacherLinesChart({ c, student, periods, selectedSubjects, 
   const top = 28;
   const bottom = 194;
   const axisWidth = width - left - right;
-  const periodList = periods || [];
-  // With last year's report, slot 0 is "Vorig jaar" and this year's periods shift one slot right.
+  // With last year's report, slot 0 is "Vorig jaar" and this year's columns shift one slot right.
   const offset = prior ? 1 : 0;
-  const slots = periodList.length + offset;
+  const slots = columns.length + offset;
   const xForSlot = (slot) => left + (slots <= 1 ? 0 : (slot / (slots - 1)) * axisWidth);
   const xForIndex = (index) => xForSlot(index + offset);
   const subjectLines = (student.subjectLines || []).filter((line) => selectedSubjects.includes(line.subject));
@@ -592,6 +598,7 @@ export function ClassTeacherLinesChart({ c, student, periods, selectedSubjects, 
     periodId: point.periodId,
     periodLabel: point.periodLabel,
     value: point.value,
+    examValue: point.examValue,
     isOverall: true,
   }));
   const priorLines = prior
@@ -599,14 +606,15 @@ export function ClassTeacherLinesChart({ c, student, periods, selectedSubjects, 
     : [];
   const priorOverall = Number.isFinite(prior?.overall?.tot) ? prior.overall.tot : null;
   const chartValues = [
-    ...overallPoints.map((point) => point.value),
-    ...subjectLines.flatMap((line) => (line.points || []).map((point) => point.value)),
+    ...overallPoints.flatMap((point) => [point.value, point.examValue]),
+    ...subjectLines.flatMap((line) => (line.points || []).flatMap((point) => [point.value, point.examValue])),
     ...priorLines.map((item) => item.prior.value),
     priorOverall,
   ].filter(Number.isFinite);
   const firstPoint = (points) => {
-    for (const [index, period] of periodList.entries()) {
-      const point = (points || []).find((item) => item.periodId === period.id && Number.isFinite(item.value));
+    for (const [index, column] of columns.entries()) {
+      if (column.isExam) continue;
+      const point = (points || []).find((item) => item.periodId === column.periodId && Number.isFinite(item.value));
       if (point) return { x: xForIndex(index), value: point.value };
     }
     return null;
@@ -627,10 +635,10 @@ export function ClassTeacherLinesChart({ c, student, periods, selectedSubjects, 
             <text x="10" y={yFor(value) + 4}>{formatNumber(value)}%</text>
           </g>
         ))}
-        {periodList.map((period, index) => (
-          <g key={period.id}>
+        {columns.map((column, index) => (
+          <g key={column.id} className={cn(column.isExam && "is-exam-column")}>
             <line className="class-teacher-period-line" x1={xForIndex(index)} y1={top} x2={xForIndex(index)} y2={bottom} />
-            <text className="axis-label" x={xForIndex(index)} y={bottom + 28} textAnchor="middle">{shortLabel(periodShortLabel(period), 16)}</text>
+            <text className="axis-label" x={xForIndex(index)} y={bottom + 28} textAnchor="middle">{shortLabel(column.shortLabel, 16)}</text>
           </g>
         ))}
         {prior ? (
@@ -678,7 +686,7 @@ export function ClassTeacherLinesChart({ c, student, periods, selectedSubjects, 
           <ClassTeacherLinePath
             key={line.subject}
             line={line}
-            periods={periodList}
+            columns={columns}
             color={CLASS_TEACHER_LINE_COLORS[index % CLASS_TEACHER_LINE_COLORS.length]}
             xForIndex={xForIndex}
             yFor={yFor}
@@ -687,7 +695,7 @@ export function ClassTeacherLinesChart({ c, student, periods, selectedSubjects, 
         ))}
         <ClassTeacherLinePath
           line={{ subject: c("classTeacherOverallLine"), points: overallPoints }}
-          periods={periodList}
+          columns={columns}
           color="var(--primary)"
           xForIndex={xForIndex}
           yFor={yFor}
@@ -696,43 +704,54 @@ export function ClassTeacherLinesChart({ c, student, periods, selectedSubjects, 
       </svg>
       <figcaption className="class-teacher-chart-legend">
         <span><i style={{ background: "var(--primary)" }} />{c("classTeacherOverallLine")}</span>
+        {columns.some((column) => column.isExam) ? (
+          <span><b className="exam-legend-mark" aria-hidden="true" />{c("classTeacherExamLegend")}</span>
+        ) : null}
       </figcaption>
     </figure>
   );
 }
 
-export function ClassTeacherLinePath({ line, periods, color, xForIndex, yFor, overall = false, muted = false }) {
-  const points = periods.map((period, index) => {
-    const point = (line.points || []).find((item) => item.periodId === period.id);
+export function ClassTeacherLinePath({ line, columns, color, xForIndex, yFor, overall = false, muted = false }) {
+  const pointFor = (column) => (line.points || []).find((item) => item.periodId === column.periodId);
+  const placed = columns.map((column, index) => {
+    const point = pointFor(column);
     return {
       ...point,
       index,
-      periodLabel: point?.periodLabel || period.label,
-      value: point?.value,
+      isExam: column.isExam,
+      columnId: column.id,
+      periodLabel: column.isExam ? column.label : (point?.periodLabel || column.label),
+      value: classTeacherColumnValue(point, column),
     };
   }).filter((point) => Number.isFinite(point.value));
-  const path = points.map((point, index) => `${index === 0 ? "M" : "L"} ${xForIndex(point.index)} ${yFor(point.value)}`).join(" ");
-  if (!points.length) return null;
+  if (!placed.length) return null;
+  // The line follows the report scores; exam results are separate markers in their own slot.
+  const reportPoints = placed.filter((point) => !point.isExam);
+  const path = reportPoints.map((point, index) => `${index === 0 ? "M" : "L"} ${xForIndex(point.index)} ${yFor(point.value)}`).join(" ");
+  const size = overall ? 6.5 : 5;
   return (
     <g className={cn("class-teacher-line-group", overall && "is-overall", muted && "is-muted-line")}>
-      {points.length > 1 ? <path data-draw d={path} fill="none" stroke={color} /> : null}
-      {points.map((point) => {
+      {reportPoints.length > 1 ? <path data-draw d={path} fill="none" stroke={color} /> : null}
+      {placed.map((point) => {
         const x = xForIndex(point.index);
         const y = yFor(point.value);
         const label = `${line.subject} - ${point.periodLabel}: ${formatNumber(point.value)}%`;
         return (
           <g
-            key={`${line.subject}-${point.periodId}`}
-            className="class-teacher-line-dot"
+            key={`${line.subject}-${point.columnId}`}
+            className={cn("class-teacher-line-dot", point.isExam && "is-exam-dot")}
             transform={`translate(${x}, ${y})`}
             tabIndex={0}
             aria-label={label}
           >
             <text className="chart-svg-tooltip class-teacher-line-label" x="0" y="-14" textAnchor="middle">
-              {shortLabel(`${line.subject}: ${formatNumber(point.value)}%`, 34)}
+              {shortLabel(`${line.subject}${point.isExam ? ` (${point.periodLabel})` : ""}: ${formatNumber(point.value)}%`, 40)}
             </text>
             <title>{label}</title>
-            <circle data-pop cx="0" cy="0" r={overall ? 6 : 4.5} fill={color} />
+            {point.isExam
+              ? <rect data-pop x={-size} y={-size} width={size * 2} height={size * 2} transform="rotate(45)" fill={color} />
+              : <circle data-pop cx="0" cy="0" r={overall ? 6 : 4.5} fill={color} />}
           </g>
         );
       })}
@@ -740,8 +759,15 @@ export function ClassTeacherLinePath({ line, periods, color, xForIndex, yFor, ov
   );
 }
 
-export function ClassTeacherSubjectMatrix({ c, student, periods, prior = null }) {
-  const periodIds = (periods || []).map((period) => period.id);
+export function ClassTeacherSubjectMatrix({ c, student, columns = [], prior = null }) {
+  const scoreCell = (value, key, className) => {
+    const tone = classTeacherScoreTone(value);
+    return (
+      <TableCell key={key} className={cn("score-cell", className, tone && `is-${tone}`)}>
+        {Number.isFinite(value) ? `${formatNumber(value)}%` : t("option.notAvailable")}
+      </TableCell>
+    );
+  };
   return (
     <div className="table-scroll">
       <Table className="class-teacher-subject-matrix-table">
@@ -749,7 +775,11 @@ export function ClassTeacherSubjectMatrix({ c, student, periods, prior = null })
           <TableRow>
             <TableHead>{t("detected.subject")}</TableHead>
             {prior ? <TableHead className="prior-column">{t("prior.column")}</TableHead> : null}
-            {periods.map((period) => <TableHead key={period.id}>{shortLabel(periodShortLabel(period), 12)}</TableHead>)}
+            {columns.map((column) => (
+              <TableHead key={column.id} className={cn(column.isExam && "is-exam-column")} title={column.isExam ? c("classTeacherExamColumnTitle", { period: column.label }) : column.label}>
+                {shortLabel(column.shortLabel, 12)}
+              </TableHead>
+            ))}
             <TableHead>{t("student.total")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -761,11 +791,12 @@ export function ClassTeacherSubjectMatrix({ c, student, periods, prior = null })
                 {line.isKeySubject ? <span className="key-dot" title={c("classTeacherKeySubject")} aria-label={c("classTeacherKeySubject")} /> : null}
               </TableCell>
               {prior ? <TableCell className="prior-column"><PriorCell prior={prior} subject={line.subject} /></TableCell> : null}
-              {periodIds.map((periodId) => {
-                const point = line.points.find((item) => item.periodId === periodId);
-                return <TableCell key={periodId}>{Number.isFinite(point?.value) ? `${formatNumber(point.value)}%` : t("option.notAvailable")}</TableCell>;
-              })}
-              <TableCell>{Number.isFinite(line.yearScore) ? `${formatNumber(line.yearScore)}%` : formatGrade(line.latestScore)}</TableCell>
+              {columns.map((column) => scoreCell(
+                classTeacherColumnValue(line.points.find((item) => item.periodId === column.periodId), column),
+                column.id,
+                column.isExam && "is-exam-column",
+              ))}
+              {scoreCell(Number.isFinite(line.yearScore) ? line.yearScore : line.latestScore, "total")}
             </TableRow>
           ))}
         </TableBody>

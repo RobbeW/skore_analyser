@@ -1779,6 +1779,12 @@ h4 {
   background: color-mix(in srgb, var(--primary) 35%, var(--muted-foreground));
 }
 
+.class-teacher-report-basis {
+  margin: 0.2rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+}
+
 .class-teacher-subject-matrix {
   margin-bottom: 0;
 }
@@ -1804,6 +1810,54 @@ h4 {
 
 .class-teacher-subject-matrix-table .is-key-subject-row {
   background: color-mix(in srgb, var(--primary) 5%, var(--card));
+}
+
+/* Exam results (EX1, EX2, ...): own column in the table, diamond markers in the chart. */
+.class-teacher-subject-matrix-table th.is-exam-column,
+.class-teacher-subject-matrix-table td.is-exam-column {
+  font-style: italic;
+  border-left: 1px dashed var(--border);
+}
+
+.is-exam-column .class-teacher-period-line {
+  stroke-dasharray: 1 5;
+}
+
+.is-exam-column .axis-label {
+  font-style: italic;
+}
+
+.class-teacher-line-dot.is-exam-dot rect {
+  stroke: var(--card);
+  stroke-width: 2.4px;
+  transition: filter var(--motion-fast) ease;
+}
+
+.class-teacher-line-dot.is-exam-dot:hover rect,
+.class-teacher-line-dot.is-exam-dot:focus-visible rect {
+  filter: drop-shadow(0 0 7px rgba(0, 30, 45, 0.32));
+}
+
+.class-teacher-chart-legend .exam-legend-mark {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin: 0 0.2rem;
+  transform: rotate(45deg);
+  background: color-mix(in srgb, var(--primary) 35%, var(--muted-foreground));
+}
+
+/* Results under the thresholds: below 60 (alarm) and below 50 (critical). */
+.class-teacher-subject-matrix-table td.score-cell.is-weak {
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.class-teacher-subject-matrix-table td.score-cell.is-critical {
+  background: color-mix(in srgb, var(--destructive) 13%, var(--card));
+  color: var(--destructive);
+  font-weight: 800;
 }
 
 .class-teacher-student-table .class-teacher-interesting-column {
@@ -3708,7 +3762,9 @@ h4 {
   .band-70,
   .band-60,
   .band-50,
-  .band-low {
+  .band-low,
+  .score-cell.is-weak,
+  .score-cell.is-critical {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

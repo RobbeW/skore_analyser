@@ -221,6 +221,7 @@ function extractStudents(sheet, layout, columns, period, warnings) {
       name,
       overallScore,
       overallSourceMetric,
+      overallMetrics: columns.overallGroup ? metricsForRow(row, columns.overallGroup.columns) : {},
       subjectScores,
       sourceRow: rowIndex + 1,
     });

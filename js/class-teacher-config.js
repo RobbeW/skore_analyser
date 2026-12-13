@@ -9,6 +9,7 @@ export const CLASS_TEACHER_PERIOD_SCHEMAS = {
         label: "Trimester 1",
         patterns: [/trimester\s*1/i, /\btrim\s*1\b/i, /\bt1\b/i],
         subjectScorePriority: ["TOT1", "PCT", "EX1", "DW1"],
+        examMetric: "EX1",
         overallScorePriority: ["PCT"],
       },
       {
@@ -16,6 +17,7 @@ export const CLASS_TEACHER_PERIOD_SCHEMAS = {
         label: "Trimester 2",
         patterns: [/trimester\s*2/i, /\btrim\s*2\b/i, /\bt2\b/i],
         subjectScorePriority: ["TOT2", "PCT", "EX2", "DW2"],
+        examMetric: "EX2",
         overallScorePriority: ["PCT"],
       },
       {
@@ -23,6 +25,7 @@ export const CLASS_TEACHER_PERIOD_SCHEMAS = {
         label: "Trimester 3",
         patterns: [/trimester\s*3/i, /\btrim\s*3\b/i, /\bt3\b/i],
         subjectScorePriority: ["TOT3", "PCT", "EX3", "DW3"],
+        examMetric: "EX3",
         overallScorePriority: ["PCT"],
       },
       {
@@ -44,6 +47,7 @@ export const CLASS_TEACHER_PERIOD_SCHEMAS = {
         label: "Semester 1",
         patterns: [/semester\s*1/i, /\bsem\s*1\b/i, /\bs1\b/i],
         subjectScorePriority: ["TOT1", "PCT", "EX1", "DW1"],
+        examMetric: "EX1",
         overallScorePriority: ["PCT"],
       },
       {
@@ -51,6 +55,7 @@ export const CLASS_TEACHER_PERIOD_SCHEMAS = {
         label: "Semester 2 voorlopig resultaat",
         patterns: [/semester\s*2.*voorlopig/i, /voorlopig(?:\s+resultaat)?/i],
         subjectScorePriority: ["TOT2", "PCT", "EX2", "DW2"],
+        examMetric: "EX2",
         overallScorePriority: ["PCT"],
         optionalOverallScore: true,
       },
@@ -59,6 +64,7 @@ export const CLASS_TEACHER_PERIOD_SCHEMAS = {
         label: "Semester 2",
         patterns: [/semester\s*2/i, /\bsem\s*2\b/i, /\bs2\b/i],
         subjectScorePriority: ["TOT2", "PCT", "EX2", "DW2"],
+        examMetric: "EX2",
         overallScorePriority: ["PCT"],
       },
       {
@@ -80,6 +86,7 @@ export const CLASS_TEACHER_PERIOD_SCHEMAS = {
         label: "Semester 1",
         patterns: [/semester\s*1/i, /\bsem\s*1\b/i, /\bs1\b/i],
         subjectScorePriority: ["TOT1", "PCT", "EX1", "DW1"],
+        examMetric: "EX1",
         overallScorePriority: ["PCT"],
       },
       {
@@ -87,6 +94,7 @@ export const CLASS_TEACHER_PERIOD_SCHEMAS = {
         label: "Semester 2",
         patterns: [/semester\s*2/i, /\bsem\s*2\b/i, /\bs2\b/i],
         subjectScorePriority: ["TOT2", "PCT", "EX2", "DW2"],
+        examMetric: "EX2",
         overallScorePriority: ["PCT"],
       },
       {
