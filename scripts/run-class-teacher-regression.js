@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { aggregateClassTeacherReportGroups } from "../js/class-teacher-aggregator.js";
 import { calculateClassTeacherAnalysis } from "../js/class-teacher-calculator.js";
-import { canonicalSubject, inferPeriodFromText, inferTrackFromClassCode, isKnownSubject, periodSchemaForYear } from "../js/class-teacher-config.js";
+import { canonicalSubject, groupSubjectComponents, inferPeriodFromText, inferTrackFromClassCode, isKnownSubject, periodSchemaForYear } from "../js/class-teacher-config.js";
 import { parseClassTeacherReportWorkbook } from "../js/class-teacher-parser.js";
 import {
   appendSuggestionToNote,
@@ -110,6 +110,7 @@ function main() {
 
   assertSyntheticClassTeacherRegression();
   assertSubjectAliases();
+  assertSubjectComponentOrder();
   assertNoteGuidance();
   assertMidYearClassCouncil();
   assertInterimReports();
@@ -623,6 +624,21 @@ function assertSubjectFeedbackHandover() {
   }
   assert(rejected, "Vakfeedback: onbekend bestand wordt geweigerd");
   logPass("Vakfeedback: export, import en naamkoppeling.");
+}
+
+function assertSubjectComponentOrder() {
+  const order = (names) => groupSubjectComponents(names.map((subject) => ({ subject }))).map((item) => item.subject).join(",");
+  assertEqual(
+    order(["Wiskunde", "Frans vaardigheden", "Engels", "Frans", "Biologie", "Frans kennis"]),
+    "Wiskunde,Engels,Frans,Frans kennis,Frans vaardigheden,Biologie",
+    "Deelvakken: Frans kennis en vaardigheden direct na Frans",
+  );
+  assertEqual(
+    order(["Frans vaardigheden", "Wiskunde", "Frans kennis"]),
+    "Frans vaardigheden,Wiskunde,Frans kennis",
+    "Deelvakken zonder Frans blijven op hun plaats",
+  );
+  logPass("Deelvakken staan direct onder hun vak.");
 }
 
 function assertSubjectAliases() {

@@ -1,4 +1,5 @@
 import {
+  groupSubjectComponents,
   inferTrackFromClassCode,
   periodSchemaForYear,
 } from "./class-teacher-config.js";
@@ -39,13 +40,13 @@ export function aggregateClassTeacherReports(reports = [], options = {}) {
 
   addStudentPresenceWarnings(students, periods, warnings);
 
-  const subjects = Array.from(subjectMap.values())
+  const subjects = groupSubjectComponents(Array.from(subjectMap.values())
     .map((subject) => ({
       ...subject,
       aliases: Array.from(subject.aliases).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
       periodIds: Array.from(subject.periodIds),
     }))
-    .sort((a, b) => Number(b.isKeySubject) - Number(a.isKeySubject) || a.subject.localeCompare(b.subject, undefined, { numeric: true }));
+    .sort((a, b) => Number(b.isKeySubject) - Number(a.isKeySubject) || a.subject.localeCompare(b.subject, undefined, { numeric: true })));
 
   return {
     mode: "klassenleraar",
@@ -304,7 +305,7 @@ function emptyStudentPeriod(period) {
 }
 
 function buildSubjectLines(student, subjectMap, periods) {
-  return Array.from(subjectMap.values()).map((subject) => {
+  return groupSubjectComponents(Array.from(subjectMap.values())).map((subject) => {
     const points = periods.map((period) => {
       const periodEntry = student.periods.find((item) => item.periodId === period.id);
       const score = periodEntry?.subjectScores?.[subject.subject];

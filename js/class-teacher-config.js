@@ -167,6 +167,27 @@ export function isSubjectComponent(subject) {
   return SUBJECT_COMPONENTS.has(subject);
 }
 
+/**
+ * Puts the parts of a subject (Frans kennis, Frans vaardigheden) directly after that subject,
+ * in SUBJECT_COMPONENTS order, and keeps everything else as it was. Parts whose subject is not
+ * in the list stay where they are.
+ */
+export function groupSubjectComponents(items = [], nameOf = (item) => item.subject) {
+  const names = new Set(items.map(nameOf));
+  const isPlacedPart = (item) => isSubjectComponent(nameOf(item)) && names.has(SUBJECT_COMPONENTS.get(nameOf(item)));
+  const partRank = (name) => Array.from(SUBJECT_COMPONENTS.keys()).indexOf(name);
+  const result = [];
+  for (const item of items) {
+    if (isPlacedPart(item)) continue;
+    result.push(item);
+    const parts = items
+      .filter((other) => isPlacedPart(other) && SUBJECT_COMPONENTS.get(nameOf(other)) === nameOf(item))
+      .sort((a, b) => partRank(nameOf(a)) - partRank(nameOf(b)));
+    result.push(...parts);
+  }
+  return result;
+}
+
 export const SUBJECT_ALIASES = new Map([
   ["FRKEN", "Frans kennis"],
   ["FRANS KENNIS", "Frans kennis"],
