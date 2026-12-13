@@ -37,6 +37,45 @@ export const nextFrame = () => new Promise((resolve) => {
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Whether smartDissolve can run here (View Transitions API, motion allowed). */
+export function canDissolve() {
+  return !prefersReducedMotion() && typeof document !== "undefined" && typeof document.startViewTransition === "function";
+}
+
+let latestDissolve = null;
+
+/**
+ * Smart dissolve: runs `update` (which must change the DOM synchronously) inside a view
+ * transition, so the old screen cross-fades into the new one. Unchanged pixels stay put;
+ * only what changed dissolves. `name` becomes a class on <html> for the duration so CSS can
+ * tune this transition only. Returns false when it cannot run; the caller then updates directly.
+ */
+export function smartDissolve(update, { name = "dissolve" } = {}) {
+  if (!canDissolve()) return false;
+  const root = document.documentElement;
+  const className = `vt-${name}`;
+  root.classList.add(className);
+  let updated = false;
+  const transition = document.startViewTransition(() => {
+    updated = true;
+    update();
+  });
+  latestDissolve = transition;
+  // The swap waits for a rendered frame; where frames are throttled, skip the fade (the
+  // update still runs) so navigation never lags behind the click.
+  setTimeout(() => {
+    if (!updated) transition.skipTransition();
+  }, 300);
+  // A skipped or superseded transition rejects `ready`; that is expected, not an error.
+  transition.ready.catch(() => {});
+  // Rapid presses start a new transition before the last one ends: only the latest cleans up.
+  const cleanUp = () => {
+    if (latestDissolve === transition) root.classList.remove(className);
+  };
+  transition.finished.then(cleanUp, cleanUp);
+  return true;
+}
+
 /** Fade and rise in. */
 export function enter(node, { delay = 0, y = 8, duration = MEDIUM } = {}) {
   if (!canAnimate(node)) return null;

@@ -390,6 +390,31 @@
   gap: 0.35rem;
 }
 
+/* Smart dissolve between pupils (src/lib/motion.js smartDissolve, name "meeting"): the page
+   cross-fades, so only what changed dissolves. The progress bar is lifted out of the fade
+   and shown live, so its own scaleX transition slides it to the new position. */
+.vt-meeting .meeting__progress {
+  view-transition-name: meeting-progress;
+}
+
+.vt-meeting::view-transition-old(root),
+.vt-meeting::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-standard);
+}
+
+.vt-meeting::view-transition-group(meeting-progress) {
+  animation: none;
+}
+
+.vt-meeting::view-transition-old(meeting-progress) {
+  display: none;
+}
+
+.vt-meeting::view-transition-new(meeting-progress) {
+  animation: none;
+}
+
 .meeting__body {
   display: grid;
   gap: 1rem;

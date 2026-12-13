@@ -1,6 +1,7 @@
 // Klastitularis tools: class heatmap (pupils x subjects), klassenraad meeting mode,
 // printable bespreeklijst, and the subject-teacher handover (vakfeedback) display.
 import React, { useEffect, useMemo, useRef } from "react";
+import { flushSync } from "react-dom";
 import { ChevronLeft, ChevronRight, MessageSquareText, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ import { classTeacherCardColumns, classTeacherColumnValue,
   scoreForClassTeacherLine,
 } from "../lib/class-teacher-helpers.jsx";
 import { useEnter, useStagger } from "../lib/use-motion.jsx";
+import { canDissolve, smartDissolve } from "../lib/motion.js";
 import { FEATURES } from "../lib/app-constants.jsx";
 import { DECISION_STATUSES, normaliseName } from "../lib/teacher-decisions.js";
 import { PriorCell, PriorSignalList, PriorYearButton, PriorYearDecision, priorAdviceSignals, priorYearSignals } from "./prior-year.jsx";
@@ -272,8 +274,15 @@ export function MeetingMode({
   onRemovePriorYear,
 }) {
   const student = students[index];
-  const contentRef = useEnter(student?.id || "none", { y: 6 });
+  // With a smart dissolve available the switch animates through it; the rise-in then only
+  // plays when the dialog opens. Otherwise each new pupil rises in as before.
+  const contentRef = useEnter(canDissolve() ? "open" : student?.id || "none", { y: 6 });
   const columns = useMemo(() => classTeacherCardColumns(analysis), [analysis]);
+
+  function goTo(next) {
+    if (next < 0 || next >= students.length || next === index) return;
+    if (!smartDissolve(() => flushSync(() => onIndexChange(next)), { name: "meeting" })) onIndexChange(next);
+  }
 
   useEffect(() => {
     if (!open) return undefined;
@@ -282,14 +291,15 @@ export function MeetingMode({
       if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
       if (event.key === "ArrowRight" && index < students.length - 1) {
         event.preventDefault();
-        onIndexChange(index + 1);
+        goTo(index + 1);
       } else if (event.key === "ArrowLeft" && index > 0) {
         event.preventDefault();
-        onIndexChange(index - 1);
+        goTo(index - 1);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, index, students.length, onIndexChange]);
 
   if (!student) return null;
@@ -313,10 +323,10 @@ export function MeetingMode({
             <span style={{ transform: `scaleX(${(index + 1) / Math.max(students.length, 1)})` }} />
           </div>
           <div className="meeting__nav">
-            <Button variant="outline" size="icon" type="button" disabled={index === 0} onClick={() => onIndexChange(index - 1)} aria-label={t("student.previousInClass")}>
+            <Button variant="outline" size="icon" type="button" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label={t("student.previousInClass")}>
               <ChevronLeft size={18} aria-hidden="true" />
             </Button>
-            <Button variant="outline" size="icon" type="button" disabled={index >= students.length - 1} onClick={() => onIndexChange(index + 1)} aria-label={t("student.nextInClass")}>
+            <Button variant="outline" size="icon" type="button" disabled={index >= students.length - 1} onClick={() => goTo(index + 1)} aria-label={t("student.nextInClass")}>
               <ChevronRight size={18} aria-hidden="true" />
             </Button>
             <Button variant="ghost" size="icon" type="button" onClick={onClose} aria-label={t("meeting.close")}>
