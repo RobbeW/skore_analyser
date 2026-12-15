@@ -252,7 +252,6 @@ Techniek (2 uur) [TEC] (2 uur)
 2
 Wetenschappen (2 uur) [WET] (2 uur)
 2
-4
 Wiskunde (5 uur) [WIS] (5 uur)
 5
 10
@@ -300,7 +299,6 @@ Project Mens & Samenleving (1 uur) [PMS] (1 uur)
 1
 Wetenschappen (3 uur) [WET] (3 uur)
 3
-6
 Wiskunde (5 uur) [WIS] (5 uur)
 5
 10

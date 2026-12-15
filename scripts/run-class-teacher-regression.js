@@ -15,7 +15,7 @@ import {
 import { readWorkbook } from "./workbook-reader.js";
 import { buildSubjectFeedbackPayload, normaliseName, parseSubjectFeedback } from "../src/lib/teacher-decisions.js";
 import { classifyPriorAdvice, parsePriorYearReport, priorClassPosition, priorValueFor, trackMatchesAdvice } from "../js/prior-year-report.js";
-import { applySchoolWeightsToAggregation, builtInWeightTables, findSchoolWeights, parseWeightsText, schoolBasketPreset, weightedOverall } from "../js/school-weights.js";
+import { applySchoolWeightsToAggregation, builtInWeightTables, findSchoolWeights, parseWeightsText, schoolBasketPreset, schoolWeightsFor, weightedOverall } from "../js/school-weights.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXAMPLE_FOLDER = path.join(ROOT, "example_folder_klassenleraar");
@@ -412,7 +412,43 @@ function assertSteamYearOneFixture() {
   logPass("1STEAM3: Digiwiskunde, apostrof in naam, DW3 gelijk aan Skore, hoofdvak onder 50 zoals Skore.");
 }
 
+function assertWetenschappenWeights() {
+  for (const { classCode, dw, total, dwSum, exSum } of [
+    { classCode: "2STEAM4", dw: 3, total: 9, dwSum: 73, exSum: 29 },
+    { classCode: "2MTW1", dw: 2, total: 6, dwSum: 75, exSum: 27 },
+  ]) {
+    const trackId = inferTrackFromClassCode(classCode, 2).id;
+    const table = findSchoolWeights({ year: 2, trackId, classCode });
+    const subject = (code) => table.subjects.find((item) => item.code === code);
+    const wet = subject("WET");
+    assertEqual(wet.dw, dw, `${classCode}: DW Wetenschappen`);
+    assertEqual(wet.ex, null, `${classCode}: EX Wetenschappen ontbreekt`);
+    assertEqual(wet.hasExam, false, `${classCode}: Wetenschappen zonder examen`);
+    assertEqual(wet.total, total, `${classCode}: effectief gewicht Wetenschappen`);
+    assertEqual(table.totals.dw, dwSum, `${classCode}: totaal DW`);
+    assertEqual(table.totals.ex, exSum, `${classCode}: totaal EX`);
+    assertEqual(subject("NAT").ex, 2, `${classCode}: examen Natuurwetenschappen behouden`);
+    assertEqual(subject("WIS").ex, 10, `${classCode}: examen Wiskunde behouden`);
+
+    const preset = schoolBasketPreset({ classCode, subject: "Wetenschappen" });
+    assertEqual(preset.order.join(","), "DW1,DW2,DW3", `${classCode}: alleen DW-mandjes`);
+    assertEqual(Object.keys(preset.weights).join(","), "DW1,DW2,DW3", `${classCode}: geen EX-gewichten`);
+    for (const basket of preset.order) {
+      assertEqual(preset.weights[basket], total, `${classCode}: gewicht ${basket}`);
+    }
+
+    const scores = [{ subject: "Wetenschappen", score: 80 }, { subject: "Wiskunde", score: 50 }];
+    for (const periodId of ["dw_1", "kr_1", "trimester_1", "year"]) {
+      const { table, basis } = schoolWeightsFor({ year: 2, trackId, classCode, periodId });
+      const mathWeight = ["dw_1", "kr_1"].includes(periodId) ? 5 : 15;
+      const expected = Math.round(10 * (80 * total + 50 * mathWeight) / (total + mathWeight)) / 10;
+      assertEqual(weightedOverall(scores, table, basis).value, expected, `${classCode}: gewogen totaal ${periodId}`);
+    }
+  }
+}
+
 function assertSchoolWeights() {
+  assertWetenschappenWeights();
   const tables = builtInWeightTables().filter((table) => table.grade === 1);
   assertEqual(tables.length, 7, "Schoolgewichten: 7 tabellen graad 1");
   for (const table of tables) {

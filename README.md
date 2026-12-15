@@ -21,6 +21,7 @@ Both modes run entirely in the browser. Uploaded workbooks are not sent to a ser
 `js/school-weights.js` reads the "Overzicht gewichten" as pasted from Skore (subject, hours, DW/EX/EXPA weights, sub-lines such as "Frans: Basiskennis (30%)" or "SE²AL - ICT"). Built-in tables:
 
 - **Grade 1** (`js/school-weights-grade1.js`): 7 tracks; trimesters 1–3 share one table; a subject without an exam gets its DW weight × 3 (every subject = 3 × lesson hours).
+  - Year 2 Wetenschappen (WET) has only DW in 2STEAM (3 × 3 = 9) and 2MTW (2 × 3 = 6). Omit the EX line for subjects without exams. A numeric zero still creates an exam basket.
 - **Grade 2** (`js/school-weights-grade2.js`): 18 tracks × Semester 1, Semester 2 and Jaar. Exam subjects weigh 4 × hours (S1) and 6 × hours (S2); subjects without an exam 1 ×, 1.5 × and 2.5 × (Jaar). Sub-lines carry the DW weight of the subject above them; that subject's own numbers are then its exam weights (EX, EXPA).
 
 Use:
